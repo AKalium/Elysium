@@ -92,7 +92,7 @@ SpriteRenderer:
   m_AdaptiveModeThreshold: 0.5
   m_SpriteTileMode: 0
   m_WasSpriteAssigned: 1
-  m_SpriteSortPoint: 0
+  m_SpriteSortPoint: 1
   m_BlendShapeWeights: []
 --- !u!114 &7499659425705199371
 MonoBehaviour:
@@ -108,7 +108,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CitizenWalker
   walkSpeed: 1.5
   roadRefreshSeconds: 0.5
-  spriteOrder: 200
+  spriteOrder: 0
   citizenZ: -1
 --- !u!114 &683192306753853289
 MonoBehaviour:

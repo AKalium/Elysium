@@ -10,7 +10,7 @@ public class CitizenWalker : MonoBehaviour
     [SerializeField, Min(0.1f)] private float roadRefreshSeconds = 0.5f;
 
     [Header("Rendering")]
-    [SerializeField] private int spriteOrder = 200;
+    [SerializeField] private int spriteOrder = 0;
     [SerializeField] private float citizenZ = -1f;
 
     private GridPlacementSystem grid;

@@ -163,7 +163,7 @@ public class TimeManager : MonoBehaviour
             {
                 GridPlaceable placeable = building.GetComponent<GridPlaceable>();
                 if (!building.isActiveAndEnabled || building.gameObject.scene != gameObject.scene) continue;
-                if (placeable.name != "road(Clone)")
+                if (!placeable.IsRoad)
                 {
                     SpriteChanger spriteChanger = placeable.GetComponent<SpriteChanger>();
                     if (UnityEngine.Random.value > 0.992f) spriteChanger.ChangeSprite(1);
@@ -181,7 +181,7 @@ public class TimeManager : MonoBehaviour
             {
                 GridPlaceable placeable = building.GetComponent<GridPlaceable>();
                 if (!building.isActiveAndEnabled || building.gameObject.scene != gameObject.scene) continue;
-                if (building.name != "road(Clone)")
+                if (!placeable.IsRoad)
                 {
                     SpriteChanger spriteChanger = placeable.GetComponent<SpriteChanger>();
                     if (UnityEngine.Random.value > 0.992f) spriteChanger.ChangeSprite(0);

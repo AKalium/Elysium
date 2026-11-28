@@ -33,14 +33,14 @@ public class PerlinNoiseMap : MonoBehaviour
     List<List<GameObject>> tileGrid = new List<List<GameObject>>(); // list of all game objects on screen
     
     //PERLIN VARIABLES
-    [Range(4f,80f)]float resolution = 30.0f;                                      // 'resolution' of the terrain - use range [4 , 24] when editing
+    [SerializeField, Range(4f,80f)]float resolution = 80.0f;                                      // 'resolution' of the terrain - use range [4 , 24] when editing
     private float xOffset;
     private float yOffset;
     private bool seedInitialized;
     public int Seed { get; private set; }
 
     //ISLAND MASK VARIABLES
-    [SerializeField, Range(0.1f, 1f)] private float islandRadius = 0.9f;  // fraction of the shorter half-dimension
+    [SerializeField, Range(0.1f, 2f)] private float islandRadius = 1.5f;  // fraction of the shorter half-dimension
     [SerializeField, Range(0f, 1f)]   private float edgeSoftness = 0.3f;  // 0 = hard coastline, 1 = fades from the center
     [SerializeField] private Vector2 islandCenterOffset = Vector2.zero;   // shift the circle in tile units
 

@@ -1849,7 +1849,7 @@ Camera:
   near clip plane: 0.3
   far clip plane: 1000
   field of view: 60
-  orthographic: 1
+  orthographic: 0
   orthographic size: 8
   m_Depth: -1
   m_CullingMask:
@@ -1941,9 +1941,9 @@ MonoBehaviour:
   targetCamera: {fileID: 330585545}
   terrain: {fileID: 777582763}
   cellSize: 1
-  gridWidth: 200
-  gridHeight: 100
-  gridOrigin: {x: -100, y: -50}
+  gridWidth: 150
+  gridHeight: 90
+  gridOrigin: {x: -75, y: -45}
   placeablePrefabs:
   - {fileID: 3349293597268598346, guid: 29659939608b63b49a36a1dd46312889, type: 3}
   - {fileID: 3349293597268598346, guid: 8925253eca05f404b91ad20082e94e7f, type: 3}
@@ -1977,8 +1977,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 571da406f8e6af742aaacfff6810620a, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::playerCam
-  moveSpeed: 10
-  zoomSpeed: 40
+  moveSpeed: 15
+  zoomSpeed: 65
   minZoom: 3
   maxZoom: 50
 --- !u!114 &330585551
@@ -2016,7 +2016,7 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: fbccd533e2894201aa364f7867af3bae, type: 3}
-  m_Name:
+  m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::CityPauseMenu
   menuButton: {fileID: 1994168889, guid: 2e329a3754564643a860d4fe56db8478, type: 3}
   clock: {fileID: 2100000002}
@@ -4177,7 +4177,8 @@ MonoBehaviour:
   water: {fileID: 1962563674650991505, guid: 6278db2f12b2be145b6e40104dec82a0, type: 3}
   grass: {fileID: 8315104012086528139, guid: 909340804acbf754b9781312a02689dc, type: 3}
   sand: {fileID: 6933915871038602295, guid: 39bf4c1289e8e7b4e8a9a4ba0435158f, type: 3}
-  islandRadius: 0.9
+  resolution: 30
+  islandRadius: 1.1
   edgeSoftness: 0.3
   islandCenterOffset: {x: 0, y: 0}
   sandWidth: 1
@@ -11340,6 +11341,10 @@ PrefabInstance:
       propertyPath: m_FontData.m_FontSize
       value: 120
       objectReference: {fileID: 0}
+    - target: {fileID: 1594695429933779870, guid: 0c2398393fe96de49a99e0040a7d39d8, type: 3}
+      propertyPath: m_IsActive
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 2259610429922621481, guid: 0c2398393fe96de49a99e0040a7d39d8, type: 3}
       propertyPath: m_Color.b
       value: 0.3647059
@@ -11438,11 +11443,11 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 3229191388950592663, guid: 0c2398393fe96de49a99e0040a7d39d8, type: 3}
       propertyPath: m_AnchoredPosition.x
-      value: 20
+      value: 925
       objectReference: {fileID: 0}
     - target: {fileID: 3229191388950592663, guid: 0c2398393fe96de49a99e0040a7d39d8, type: 3}
       propertyPath: m_AnchoredPosition.y
-      value: -250
+      value: -90
       objectReference: {fileID: 0}
     - target: {fileID: 3290778826396262789, guid: 0c2398393fe96de49a99e0040a7d39d8, type: 3}
       propertyPath: m_Sprite

@@ -18,7 +18,7 @@ public class CitizenSpawner : MonoBehaviour
     [Header("Citizen Settings")]
     [SerializeField] private GameObject citizenPrefab;
     [SerializeField, Min(0)] private int citizenCount = 5;
-    [SerializeField, Min(1)] private int maxCitizens = 20;
+    [SerializeField, Min(1)] private int maxCitizens = 30;
 
     [Header("Character Variations")]
     [SerializeField] private CitizenAppearance[] appearances;

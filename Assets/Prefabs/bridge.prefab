@@ -81,7 +81,7 @@ SpriteRenderer:
   m_GlobalIlluminationMeshLod: 0
   m_SortingLayerID: 0
   m_SortingLayer: 0
-  m_SortingOrder: 1
+  m_SortingOrder: 0
   m_MaskInteraction: 0
   m_Sprite: {fileID: 21300013, guid: 1d5ad20e4f0841ab9ad7c260e1297ca1, type: 3}
   m_Color: {r: 1, g: 1, b: 1, a: 1}
@@ -107,9 +107,12 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   footprint: {x: 1, y: 1}
-  definition: {fileID: 11400000, guid: 9d6fc0b64bc5484589bc6921cfb0263e, type: 2}
   category: 0
+  definition: {fileID: 11400000, guid: 9d6fc0b64bc5484589bc6921cfb0263e, type: 2}
+  maxAllowed: 0
+  buildingTypeId: 
   residentsProvided: 0
+  constructionDay: 1
 --- !u!114 &-8666655931007761136
 MonoBehaviour:
   m_ObjectHideFlags: 0

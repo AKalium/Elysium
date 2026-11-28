@@ -45,7 +45,7 @@ public sealed class EconomyBudgetUI : MonoBehaviour
         if (budgetPanel == null) return;
         var rect = budgetPanel.GetComponent<RectTransform>();
         rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0, 1);
-        rect.anchoredPosition = new Vector2(20, -125);
+        rect.anchoredPosition = new Vector2(935, -90);
     }
 
     private void OnEnable()

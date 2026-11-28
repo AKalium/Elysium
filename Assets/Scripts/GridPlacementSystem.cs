@@ -13,7 +13,7 @@ public class GridPlacementSystem : MonoBehaviour {
     [SerializeField, Min(0.01f)] private float cellSize = 1f;
     [SerializeField, Min(1)] private int gridWidth = 100;
     [SerializeField, Min(1)] private int gridHeight = 100;
-    [SerializeField] private Vector2 gridOrigin = new Vector2(-50f, -50f);
+    [SerializeField] private Vector2 gridOrigin = new Vector2(-48f, -48f);
     [SerializeField] private GameObject[] placeablePrefabs = new GameObject[0];
     [SerializeField] private CurrencySystem currency;
     [SerializeField] private BuildingStoreUI storeUI;
@@ -119,6 +119,16 @@ private int ghostPrefabIndex = -1;
             if (prefab == null || prefab.name != "road") continue;
             if (!TryPlaceInternal(prefab, CentralRoadCell, true, out _))
                 Debug.LogError("Could not create the starting central road.", this);
+            for (int i = 1; i < 75; i++)
+            {
+                var tile = new Vector2Int(i,0);
+                tile += CentralRoadCell;
+                if (!IsWaterCell(tile)) TryPlaceInternal(prefab, tile, true, out _);
+                else {
+                    var bridge = placeablePrefabs[11];
+                    TryPlaceInternal(bridge, tile, true, out _);
+                }
+            }
             return;
         }
         Debug.LogError("GridPlacementSystem needs a road prefab for the starting central road.", this);
