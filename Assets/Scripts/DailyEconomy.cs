@@ -108,7 +108,9 @@ public class DailyEconomy : MonoBehaviour
         switch (employer.BuildingId)
         {
             case "factory": return 7;
-            case "solar factory": return 10;
+            case "solar factory":
+            case "filtered factory": return 10;
+            case "natural gas factory": return 12;
             case "market": return 3;
             default: return 0;
         }

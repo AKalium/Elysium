@@ -10,6 +10,8 @@ public class TimeEconomyHUD : MonoBehaviour
     [SerializeField] private bool showDay = true;
     [SerializeField] private Button speedButton;
     [SerializeField] private Text speedLabel;
+    [SerializeField] private Font techTreeFont;
+    private TechTreeUI techTree;
 
     public string DisplayText => clock == null ? "" :
         (showDay ? $"Day {clock.Day}  |  {clock.DisplayTime}" : clock.DisplayTime) +
@@ -18,6 +20,13 @@ public class TimeEconomyHUD : MonoBehaviour
     private void Awake()
     {
         if (clock == null) clock = FindAnyObjectByType<TimeManager>();
+    }
+
+    private void Start()
+    {
+        if (panel == null || techTreeFont == null) return;
+        techTree = panel.gameObject.AddComponent<TechTreeUI>();
+        techTree.Initialize(panel, clock);
     }
 
     private void OnEnable()
@@ -50,5 +59,6 @@ public class TimeEconomyHUD : MonoBehaviour
     }
 
     public bool ContainsScreenPoint(Vector2 position) => isActiveAndEnabled && panel != null &&
-        RectTransformUtility.RectangleContainsScreenPoint(panel, position);
+        (RectTransformUtility.RectangleContainsScreenPoint(panel, position) ||
+            (techTree != null && techTree.ContainsScreenPoint(position)));
 }

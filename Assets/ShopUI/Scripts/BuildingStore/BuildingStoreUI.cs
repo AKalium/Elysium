@@ -4,6 +4,9 @@ using System.Collections;
 
 public class BuildingStoreUI : MonoBehaviour
 {
+    private static readonly string[] FeaturedBuildingIds =
+        { "apartment", "road", "factory", "market", "city_hall", "park", "bridge" };
+
     [Header("Building Data")]
     [SerializeField] private BuildingData[] buildings;
 
@@ -34,6 +37,7 @@ public class BuildingStoreUI : MonoBehaviour
 
     private Coroutine messageCoroutine;
     private BuildingCardUI selectedCard;
+    private int selectedCategory = -1;
 
     private void Start()
     {
@@ -41,7 +45,8 @@ public class BuildingStoreUI : MonoBehaviour
         RegisterResourceBuilding("Bridge");
         RegisterResourceBuilding("StoneBridge");
         RegisterResourceBuilding("WaterPark");
-        RegisterResourceBuilding("SolarFactory");
+        RegisterResourceBuilding("FilteredFactory");
+        RegisterResourceBuilding("NaturalGasFactory");
         InitializeCards();
     }
 
@@ -64,6 +69,23 @@ public class BuildingStoreUI : MonoBehaviour
         if (buildingCards == null || buildingCards.Length == 0)
         {
             buildingCards = GetComponentsInChildren<BuildingCardUI>(true);
+        }
+
+        if (buildings != null && buildings.Length > buildingCards.Length)
+        {
+            var template = System.Array.Find(buildingCards, card => card != null);
+            if (template != null)
+            {
+                int existingCardCount = buildingCards.Length;
+                System.Array.Resize(ref buildingCards, buildings.Length);
+                for (int i = existingCardCount; i < buildings.Length; i++)
+                {
+                    if (buildings[i] == null) continue;
+                    var card = Instantiate(template, template.transform.parent);
+                    card.name = buildings[i].BuildingName + " Card";
+                    buildingCards[i] = card;
+                }
+            }
         }
 
         if (closeButton != null) closeButton.onClick.AddListener(CloseStore);
@@ -95,6 +117,7 @@ public class BuildingStoreUI : MonoBehaviour
         {
             if (buildingCards[i] == null) continue;
 
+
             if (buildings != null && i < buildings.Length)
             {
                 buildingCards[i].Setup(buildings[i], placementAdapter != null
@@ -108,6 +131,13 @@ public class BuildingStoreUI : MonoBehaviour
             buildingCards[i].OnCardUnhovered -= HandleCardUnhovered;
             buildingCards[i].OnCardUnhovered += HandleCardUnhovered;
         }
+        for (int i = FeaturedBuildingIds.Length - 1; buildings != null && i >= 0; i--)
+        {
+            int index = System.Array.FindIndex(buildings, data => data != null && data.BuildingId == FeaturedBuildingIds[i]);
+            if (index >= 0 && index < buildingCards.Length && buildingCards[index] != null)
+                buildingCards[index].transform.SetAsFirstSibling();
+        }
+        RefreshAvailability();
     }
 
     private void HandleCardHovered(BuildingCardUI card, BuildingData data)
@@ -223,11 +253,21 @@ public class BuildingStoreUI : MonoBehaviour
 
     private void FilterBuildings(int category)
     {
+        selectedCategory = category;
+        RefreshAvailability();
+    }
+
+    internal void RefreshAvailability()
+    {
+        if (buildings == null || buildingCards == null) return;
         for (int i = 0; i < buildings.Length && i < buildingCards.Length; i++)
         {
-            bool visible = category == -1 || (int)buildings[i].Category == category;
-            if (buildingCards[i] != null)
-                buildingCards[i].gameObject.SetActive(visible);
+            var building = buildings[i];
+            if (buildingCards[i] == null || building == null) continue;
+            bool unlocked = placementAdapter != null ? placementAdapter.IsBuildingUnlocked(building) :
+                !GridPlacementSystem.RequiresTechUnlock(building.BuildingId);
+            buildingCards[i].gameObject.SetActive(unlocked &&
+                (selectedCategory == -1 || (int)building.Category == selectedCategory));
         }
     }
 
@@ -251,6 +291,7 @@ public class BuildingStoreUI : MonoBehaviour
             }
         }
 
+        RefreshAvailability();
         if (storePanel != null) storePanel.SetActive(true);
         if (openStoreButton != null) openStoreButton.gameObject.SetActive(false);
 
@@ -260,6 +301,7 @@ public class BuildingStoreUI : MonoBehaviour
 
     private void OnDestroy()
     {
+
         if (buildingCards != null)
         {
             foreach (BuildingCardUI card in buildingCards)

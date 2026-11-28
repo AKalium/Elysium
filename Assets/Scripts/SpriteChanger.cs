@@ -6,6 +6,12 @@ public class SpriteChanger : MonoBehaviour
     private Sprite currentSprite;
     private static readonly Sprite[] stoneConnections = new Sprite[16];
 
+    internal void SetDayNightSprite(bool night)
+    {
+        if (sprites == null || sprites.Length < 2 || sprites[0] == null || sprites[1] == null) return;
+        ChangeSprite(night ? 1 : 0);
+    }
+
     public void ChangeSprite(int spriteNum)
     {
         SpriteRenderer spriteRenderer = GetComponent<SpriteRenderer>();

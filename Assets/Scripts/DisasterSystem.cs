@@ -9,6 +9,15 @@ using TMPro;
 /// <summary>Schedules in-scene Dawny cutscenes for disasters, milestones, and new city rules.</summary>
 public sealed class DisasterSystem : MonoBehaviour
 {
+    private const string DawnyPreference = "Elysium.DawnyNotifications";
+    internal static bool DawnyNotificationsEnabled => PlayerPrefs.GetInt(DawnyPreference, 1) != 0;
+
+    internal static void ToggleDawnyNotifications()
+    {
+        PlayerPrefs.SetInt(DawnyPreference, DawnyNotificationsEnabled ? 0 : 1);
+        PlayerPrefs.Save();
+    }
+
     private static readonly int[] PopulationMilestones = { 25, 50, 100 };
 
     public const int FirstDisasterDay = 8;
@@ -63,6 +72,8 @@ public sealed class DisasterSystem : MonoBehaviour
         milestonesReached = Mathf.Clamp(save.populationMilestonesReached, 0, PopulationMilestones.Length);
         milestonesShown = Mathf.Clamp(save.populationMilestonesShown, 0, milestonesReached);
         cityRuleAnnouncementsShown = Mathf.Clamp(save.cityRuleAnnouncementsShown, 0, CityRuleChanges.Announcements.Length);
+        if (save.day < CityRuleChanges.FullMissingServicePenaltyDay)
+            cityRuleAnnouncementsShown = Mathf.Min(cityRuleAnnouncementsShown, CityRuleChanges.Announcements.Length - 1);
     }
 
     private void Awake()
@@ -101,8 +112,17 @@ public sealed class DisasterSystem : MonoBehaviour
     {
         // Count after placement has initialized the apartment's residents.
         RecordPopulationMilestones();
+        bool notificationsEnabled = DawnyNotificationsEnabled;
+        if (!notificationsEnabled && clock != null)
+        {
+            milestonesShown = milestonesReached;
+            while (cityRuleAnnouncementsShown < CityRuleChanges.Announcements.Length &&
+                clock.Day >= CityRuleChanges.Announcements[cityRuleAnnouncementsShown].Day)
+                cityRuleAnnouncementsShown++;
+        }
         if (AnotherScreenOpen()) return;
-        bool canPlayDialogue = dialoguePrefab != null && FindAnyObjectByType<TutorialUI>()?.IsOpen != true;
+        bool canPlayDialogue = notificationsEnabled && dialoguePrefab != null &&
+            FindAnyObjectByType<TutorialUI>()?.IsOpen != true;
         if (canPlayDialogue && cityRuleAnnouncementsShown < CityRuleChanges.Announcements.Length)
         {
             var announcement = CityRuleChanges.Announcements[cityRuleAnnouncementsShown];
@@ -163,7 +183,9 @@ public sealed class DisasterSystem : MonoBehaviour
     // first-week grace period and modal screens.
     public bool Trigger(DisasterKind kind)
     {
-        if (AnotherScreenOpen() || dialoguePrefab == null || clock.Day < FirstDisasterDay) return false;
+        bool notificationsEnabled = DawnyNotificationsEnabled;
+        if (AnotherScreenOpen() || (notificationsEnabled && dialoguePrefab == null) || clock.Day < FirstDisasterDay)
+            return false;
         var candidates = EligibleBuildings(kind);
         if (candidates.Count == 0)
         {
@@ -173,8 +195,16 @@ public sealed class DisasterSystem : MonoBehaviour
         }
         lastDisasterDay = clock.Day;
         pendingDailyRoll = false;
-        StartCoroutine(PlayDawnyCutscene(() => ApplyDisaster(kind, candidates),
-            () => summaryUntil = Time.unscaledTime + 8));
+        if (notificationsEnabled)
+        {
+            StartCoroutine(PlayDawnyCutscene(() => ApplyDisaster(kind, candidates),
+                () => summaryUntil = Time.unscaledTime + 8));
+        }
+        else
+        {
+            ApplyDisaster(kind, candidates);
+            summaryUntil = Time.unscaledTime + 8;
+        }
         return true;
     }
 
@@ -296,6 +326,10 @@ public sealed class DisasterSystem : MonoBehaviour
     private void OnGUI()
     {
         if (IsCutsceneOpen || Time.unscaledTime >= summaryUntil || string.IsNullOrEmpty(LastSummary)) return;
-        GUI.Box(new Rect(20, Screen.height - 80, Mathf.Min(700, Screen.width - 40), 60), LastSummary);
+        var style = new GUIStyle(GUI.skin.box)
+        {
+            font = GameTypography.Resolve(GUI.skin.box.font ?? GUI.skin.font)
+        };
+        GUI.Box(new Rect(20, Screen.height - 80, Mathf.Min(700, Screen.width - 40), 60), LastSummary, style);
     }
 }

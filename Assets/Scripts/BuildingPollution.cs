@@ -24,15 +24,20 @@ public class BuildingPollution : MonoBehaviour
     public int GetPollutionForDay(int day)
     {
         var building = GetComponent<GridPlaceable>();
-        bool factory = building != null && building.Definition != null &&
-            building.Definition.BuildingId == "factory";
-        return factory ? FactoryPollutionForDay(day) : PollutionPerDay;
+        return building?.Definition?.BuildingId switch
+        {
+            "factory" => FactoryPollutionForDay(day),
+            "filtered factory" => FilteredFactoryPollutionForDay(day),
+            "natural gas factory" => NaturalGasFactoryPollutionForDay(day),
+            _ => PollutionPerDay
+        };
     }
 
     internal const int InitialFactoryPollution = 8;
     internal const int FirstFactoryPollutionIncreaseDay = 15;
     internal const int FactoryPollutionIncreaseInterval = 3;
     internal const int MaximumFactoryPollution = 18;
+    private const int FilteredFactoryReduction = 2;
     internal const int MaximumFactoryPollutionDay = FirstFactoryPollutionIncreaseDay +
         (MaximumFactoryPollution - InitialFactoryPollution - 1) * FactoryPollutionIncreaseInterval;
 
@@ -41,5 +46,20 @@ public class BuildingPollution : MonoBehaviour
         if (day < FirstFactoryPollutionIncreaseDay) return InitialFactoryPollution;
         int increases = 1 + (day - FirstFactoryPollutionIncreaseDay) / FactoryPollutionIncreaseInterval;
         return Mathf.Min(MaximumFactoryPollution, InitialFactoryPollution + increases);
+    }
+
+    public static int FilteredFactoryPollutionForDay(int day) =>
+        FactoryPollutionForDay(day) - FilteredFactoryReduction;
+
+    private const int InitialNaturalGasPollution = 5;
+    private const int FirstNaturalGasIncreaseDay = 21;
+    private const int NaturalGasIncreaseInterval = 4;
+    private const int MaximumNaturalGasPollution = 15;
+
+    public static int NaturalGasFactoryPollutionForDay(int day)
+    {
+        if (day < FirstNaturalGasIncreaseDay) return InitialNaturalGasPollution;
+        int increases = 1 + (day - FirstNaturalGasIncreaseDay) / NaturalGasIncreaseInterval;
+        return Mathf.Min(MaximumNaturalGasPollution, InitialNaturalGasPollution + increases);
     }
 }

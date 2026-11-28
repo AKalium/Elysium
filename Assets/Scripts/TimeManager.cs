@@ -38,6 +38,7 @@ public class TimeManager : MonoBehaviour
         minuteOfDay = save.minuteOfDay;
         speed = save.clockSpeed;
         if (save.keyboardPaused) ToggleKeyboardPause();
+        UpdateDaylight(refreshAllSprites: true);
     }
 
     public void CycleSpeed()
@@ -49,6 +50,7 @@ public class TimeManager : MonoBehaviour
 
     private void Awake()
     {
+        dayNightEnabled = PlayerPrefs.GetInt(DayNightPreference, 1) != 0;
         minuteOfDay = startingHour * 60;
         CreateNightOverlay();
         UpdateDaylight();
@@ -152,50 +154,45 @@ public class TimeManager : MonoBehaviour
         UpdateDaylight();
     }
 
-    private void UpdateDaylight()
+    private const string DayNightPreference = "Elysium.DayNightVisuals";
+    private bool dayNightEnabled = true;
+    internal bool DayNightEnabled => dayNightEnabled;
+
+    internal void ToggleDayNightVisuals()
     {
+        dayNightEnabled = !dayNightEnabled;
+        PlayerPrefs.SetInt(DayNightPreference, dayNightEnabled ? 1 : 0);
+        PlayerPrefs.Save();
+        UpdateDaylight(refreshAllSprites: true);
+    }
+
+    private void UpdateDaylight(bool refreshAllSprites = false)
+    {
+        if (nightOverlay == null) return;
+
         float hour = (float)(minuteOfDay / 60d);
-        float daylight;
-        if (hour < dawnStartHour || hour >= nightStartHour)
+        bool night = hour < dawnStartHour || hour >= nightStartHour;
+        float daylight = 1f;
+        if (dayNightEnabled)
         {
-            daylight = 0f;
-            foreach (var building in FindObjectsByType<GridPlaceable>())
-            {
-                GridPlaceable placeable = building.GetComponent<GridPlaceable>();
-                if (!building.isActiveAndEnabled || building.gameObject.scene != gameObject.scene) continue;
-                if (!placeable.IsRoad)
-                {
-                    SpriteChanger spriteChanger = placeable.GetComponent<SpriteChanger>();
-                    if (UnityEngine.Random.value > 0.992f) spriteChanger.ChangeSprite(1);
-                }
-            }
-        }
-        else if (hour < sunriseHour)
-        {
-            daylight = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(dawnStartHour, sunriseHour, hour));
-        }
-        else if (hour <= sunsetHour)
-        {
-            daylight = 1f;
-            foreach (var building in FindObjectsByType<GridPlaceable>())
-            {
-                GridPlaceable placeable = building.GetComponent<GridPlaceable>();
-                if (!building.isActiveAndEnabled || building.gameObject.scene != gameObject.scene) continue;
-                if (!placeable.IsRoad)
-                {
-                    SpriteChanger spriteChanger = placeable.GetComponent<SpriteChanger>();
-                    if (UnityEngine.Random.value > 0.992f) spriteChanger.ChangeSprite(0);
-                }
-            }
-            
-        }
-        else
-        {
-            daylight = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(sunsetHour, nightStartHour, hour));
+            if (night) daylight = 0f;
+            else if (hour < sunriseHour)
+                daylight = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(dawnStartHour, sunriseHour, hour));
+            else if (hour > sunsetHour)
+                daylight = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(sunsetHour, nightStartHour, hour));
         }
 
         var overlayColor = nightOverlayColor;
         overlayColor.a *= (1f - daylight) * nightOverlayOpacity;
         nightOverlay.color = overlayColor;
+
+        if (!refreshAllSprites && (!dayNightEnabled || (daylight > 0f && daylight < 1f))) return;
+        foreach (var building in FindObjectsByType<GridPlaceable>())
+        {
+            if (!building.isActiveAndEnabled || building.gameObject.scene != gameObject.scene || building.IsRoad)
+                continue;
+            if (refreshAllSprites || UnityEngine.Random.value > 0.992f)
+                building.GetComponent<SpriteChanger>()?.SetDayNightSprite(dayNightEnabled && night);
+        }
     }
 }

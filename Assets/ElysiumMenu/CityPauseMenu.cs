@@ -26,7 +26,7 @@ public sealed class CityPauseMenu : MonoBehaviour
     private bool savePage;
     private static CityPauseMenu activeMenu;
 
-    internal static bool BlocksGameplayInput => activeMenu != null && activeMenu.ownsPause;
+    internal static bool BlocksGameplayInput => TechTreeUI.IsOpen || (activeMenu != null && activeMenu.ownsPause);
 
     private void Start()
     {
@@ -61,7 +61,7 @@ public sealed class CityPauseMenu : MonoBehaviour
 
     private void Update()
     {
-        if (Keyboard.current?.escapeKey.wasPressedThisFrame != true) return;
+        if (TechTreeUI.IsOpen || Keyboard.current?.escapeKey.wasPressedThisFrame != true) return;
         if (ownsPause)
         {
             if (savePage) menu.Back();
@@ -76,6 +76,7 @@ public sealed class CityPauseMenu : MonoBehaviour
 
     private void Open()
     {
+        if (TechTreeUI.IsOpen) return;
         if (overlay == null) CreateOverlay();
         previousPaused = clock.Paused;
         previousScale = Time.timeScale;

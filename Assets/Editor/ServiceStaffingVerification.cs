@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEditor;
 using UnityEngine;
 
@@ -47,9 +48,9 @@ public static class ServiceStaffingVerification
         Check(!DisasterSystem.MeetsNaturalDisasterThreshold(DisasterKind.Fire, 8, 149) &&
             DisasterSystem.MeetsNaturalDisasterThreshold(DisasterKind.Fire, 8, 150), "Fire starts at 150 on day 8");
         Check(ApartmentStatsUI.MissingServicePenalty(5, 1) == 2.5f, "Day 1 half penalty");
-        Check(ApartmentStatsUI.MissingServicePenalty(7, 30) == 3.5f, "Day 30 half penalty");
-        Check(ApartmentStatsUI.MissingServicePenalty(5, 31) == 5 &&
-            ApartmentStatsUI.MissingServicePenalty(7, 31) == 7, "Day 31 full penalties");
+        Check(ApartmentStatsUI.MissingServicePenalty(7, 50) == 3.5f, "Day 50 half penalty");
+        Check(ApartmentStatsUI.MissingServicePenalty(5, 51) == 5 &&
+            ApartmentStatsUI.MissingServicePenalty(7, 51) == 7, "Day 51 full penalties");
         var recycling = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/recy_center.prefab");
         Check(recycling.GetComponent<BuildingPollution>().PollutionRemovalPerDay == 15, "Recycling removes 15");
         var f = RoadNetworkTestSupport.Fresh();
@@ -105,12 +106,29 @@ public static class ServiceStaffingVerification
         var settings = new SerializedObject(bridge);
         settings.FindProperty("definition").objectReferenceValue = Resources.Load<BuildingData>("Bridge");
         settings.ApplyModifiedPropertiesWithoutUndo();
-        var money = f.Wallet.Balance;
-        Check(f.Grid.TryUpgradeBridge(c + Vector2Int.right), "Upgrade succeeds");
-        Check(f.Wallet.Balance == money - 100 && bridge.IsStoneBridge, "Upgrade costs exactly $100");
-        Check(f.Grid.IsRoadConnected(c + Vector2Int.right), "Upgrade retains connectivity");
-        Check(!f.Grid.TryUpgradeBridge(c + Vector2Int.right) && f.Wallet.Balance == money - 100,
-            "Stone bridge cannot be charged twice");
+        var bridgeCell = c + Vector2Int.right;
+        var office = UnityEngine.Object.Instantiate(
+            AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/mayors office.prefab"));
+        try
+        {
+            const System.Reflection.BindingFlags internalMethod =
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+            typeof(GridPlaceable).GetMethod("RestoreOfficeLevel", internalMethod)
+                .Invoke(office.GetComponent<GridPlaceable>(), new object[] { 2 });
+            var money = f.Wallet.Balance;
+            Check(!f.Grid.TryUpgradeBridge(bridgeCell) && f.Wallet.Balance == money,
+                "Level 2 alone does not unlock stone bridges");
+            bool unlocked = (bool)typeof(GridPlacementSystem).GetMethod("TryUnlockBuilding", internalMethod)
+                .Invoke(f.Grid, new object[] { "stone_bridge" });
+            Check(unlocked && f.Wallet.Balance == money - 250, "Stone Bridge research costs $250");
+            money = f.Wallet.Balance;
+            Check(f.Grid.TryUpgradeBridge(bridgeCell), "Upgrade succeeds after research");
+            Check(f.Wallet.Balance == money - 100 && bridge.IsStoneBridge, "Upgrade costs exactly $100");
+            Check(f.Grid.IsRoadConnected(bridgeCell), "Upgrade retains connectivity");
+            Check(!f.Grid.TryUpgradeBridge(bridgeCell) && f.Wallet.Balance == money - 100,
+                "Stone bridge cannot be charged twice");
+        }
+        finally { UnityEngine.Object.DestroyImmediate(office); }
         bridge.gameObject.AddComponent<DisasterDamage>().Apply(DisasterKind.Flood);
         Check(!bridge.IsDamaged, "Upgraded bridge resists flood");
         var renderer = bridge.GetComponent<SpriteRenderer>();
@@ -143,9 +161,27 @@ public static class ServiceStaffingVerification
                 if (name == "school") Check(building.Footprint == new Vector2Int(3, 2), "School is 3 wide by 2 deep");
                 if (name == "mayors office")
                 {
-                    Check(building.TryUpgradeOffice(f.Wallet), "Office upgrades");
-                    Check((visual.bounds.size - originalSize).sqrMagnitude < .0001f, "Office retains original visual size");
-                    Check(obj.transform.position == originalPosition, "Office retains original placement");
+                    Check(!building.TryUpgradeOffice(f.Wallet), "Office requires 50 residents");
+                    var housing = new List<GameObject>();
+                    try
+                    {
+                        var apartment = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/apt.prefab");
+                        for (int i = 0; i < 7; i++)
+                        {
+                            var home = UnityEngine.Object.Instantiate(apartment);
+                            housing.Add(home);
+                            home.GetComponent<GridPlaceable>().InitializeFoundingApartment();
+                        }
+                        GameState.Instance.RefreshPopulation();
+                        Check(building.TryUpgradeOffice(f.Wallet), "Office upgrades");
+                        Check((visual.bounds.size - originalSize).sqrMagnitude < .0001f, "Office retains original visual size");
+                        Check(obj.transform.position == originalPosition, "Office retains original placement");
+                    }
+                    finally
+                    {
+                        foreach (var home in housing) UnityEngine.Object.DestroyImmediate(home);
+                        GameState.Instance.RefreshPopulation();
+                    }
                 }
             }
             finally { UnityEngine.Object.DestroyImmediate(obj); }

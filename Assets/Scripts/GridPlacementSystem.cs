@@ -5,6 +5,8 @@ using UnityEngine.EventSystems;
 
 [RequireComponent(typeof(ApartmentStatsUI))]
 public class GridPlacementSystem : MonoBehaviour {
+    internal const int TechUnlockCost = 250;
+    private readonly HashSet<string> unlockedBuildings = new(System.StringComparer.Ordinal);
     [SerializeField] private DailyEconomy economy;
     private TimeEconomyHUD timeHUD;
     private EconomyBudgetUI budgetUI;
@@ -155,6 +157,10 @@ private int ghostPrefabIndex = -1;
         if (waterPark != null) RegisterBuilding(waterPark);
         var solarFactory = Resources.Load<BuildingData>("SolarFactory");
         if (solarFactory != null) RegisterBuilding(solarFactory);
+        var filteredFactory = Resources.Load<BuildingData>("FilteredFactory");
+        if (filteredFactory != null) RegisterBuilding(filteredFactory);
+        var naturalGasFactory = Resources.Load<BuildingData>("NaturalGasFactory");
+        if (naturalGasFactory != null) RegisterBuilding(naturalGasFactory);
         startingRoadCell = FindStartingRoadCell();
 
         //initialize audio
@@ -257,6 +263,11 @@ private int ghostPrefabIndex = -1;
         }
 
         var definition = prefab.GetComponent<GridPlaceable>()?.Definition;
+        if (definition != null && !IsBuildingUnlocked(definition.BuildingId))
+        {
+            storeUI?.ShowMessage("Unlock " + definition.BuildingName + " in the Tech Tree first.");
+            return false;
+        }
         if (!HasRequiredMayorsOffice(definition))
         {
             if (storeUI != null) storeUI.ShowMessage(OfficeRequirementMessage(definition));
@@ -360,6 +371,7 @@ private int ghostPrefabIndex = -1;
     internal void CaptureMap(CitySave save)
     {
         save.balance = currency.ExactBalance;
+        save.unlockedBuildings = new List<string>(unlockedBuildings);
         save.freeRoadsUsed = freeRoadsUsed;
         save.foundingApartmentsUsed = foundingApartmentsUsed;
         save.hasPreviousDayStats = HasPreviousDayStats;
@@ -381,6 +393,7 @@ private int ghostPrefabIndex = -1;
                 constructionDay = building.ConstructionDay,
                 residents = building.SavedResidents,
                 foundingApartment = building.IsFoundingApartment,
+                officeLevel = building.IsMayorsOffice ? building.OfficeLevel : 0,
                 pausePurchase = save.keyboardPaused && pausePurchases.Contains(item.Object),
                 damaged = damage != null && damage.IsDamaged,
                 disaster = damage != null ? damage.Disaster : default
@@ -434,6 +447,7 @@ private int ghostPrefabIndex = -1;
                 RegisterPlacement(building, entry.anchor, entry.footprint, entry.paidCost);
                 var placeable = building.GetComponent<GridPlaceable>();
                 placeable.RestoreResidents(entry.residents, entry.foundingApartment);
+                placeable.RestoreOfficeLevel(entry.officeLevel);
                 placeable.InitializeConstructionDay(entry.constructionDay);
                 if (entry.pausePurchase && save.keyboardPaused) pausePurchases.Add(building);
             }
@@ -459,7 +473,14 @@ private int ghostPrefabIndex = -1;
         PreviousEmployment = save.previousEmployment;
         PreviousOccupancy = save.previousOccupancy;
         PreviousPollution = save.previousPollution;
+        unlockedBuildings.Clear();
+        if (save.unlockedBuildings != null)
+            unlockedBuildings.UnionWith(save.unlockedBuildings.FindAll(RequiresTechUnlock));
+        else
+            foreach (var entry in save.placements)
+                if (RequiresTechUnlock(entry.buildingId)) unlockedBuildings.Add(entry.buildingId);
         currency.RestoreBalance(save.balance);
+        storeUI?.RefreshAvailability();
         foreach (var item in GetPlacedObjects())
             if (item.IsRoad) SetRoadSprite(item.Object, item.Anchor, item.Footprint, true);
 
@@ -467,6 +488,66 @@ private int ghostPrefabIndex = -1;
         restoredMap = true;
         MapVersion++;
         gameState?.RefreshPopulation();
+    }
+
+    internal static bool TryGetFactoryUpgrade(GridPlaceable factory, out string targetResource, out int cost)
+    {
+        switch (factory?.Definition?.BuildingId)
+        {
+            case "factory":
+                targetResource = "FilteredFactory";
+                cost = 130;
+                return true;
+            case "filtered factory":
+                targetResource = "NaturalGasFactory";
+                cost = 150;
+                return true;
+            default:
+                targetResource = null;
+                cost = 0;
+                return false;
+        }
+    }
+
+    internal bool CanUpgradeFactory(GridPlaceable factory, BuildingData target, int cost) =>
+        factory != null && factory.IsOperational && objectCells.ContainsKey(factory.gameObject) &&
+        target != null && IsBuildingUnlocked(target.BuildingId) && HasRequiredMayorsOffice(target) &&
+        currency != null && currency.CanAfford(cost);
+
+    internal bool TryUpgradeFactory(GridPlaceable factory, out GridPlaceable upgraded)
+    {
+        upgraded = null;
+        if (!TryGetFactoryUpgrade(factory, out string resource, out int cost)) return false;
+        var target = Resources.Load<BuildingData>(resource);
+        if (!CanUpgradeFactory(factory, target, cost)) return false;
+
+        var prefab = target.BuildingPrefab;
+        var targetPlaceable = prefab != null ? prefab.GetComponent<GridPlaceable>() : null;
+        if (targetPlaceable == null || targetPlaceable.Definition != target ||
+            targetPlaceable.Footprint != factory.Footprint) return false;
+
+        var original = factory.gameObject;
+        var cells = objectCells[original];
+        var replacement = CreatePlacement(prefab, cells[0], factory.Footprint);
+        if (!currency.TrySpend(cost))
+        {
+            Destroy(replacement);
+            return false;
+        }
+
+        upgraded = replacement.GetComponent<GridPlaceable>();
+        upgraded.InitializeConstructionDay(factory.ConstructionDay);
+        foreach (var cell in cells) cellOwners[cell] = replacement;
+        objectCells.Remove(original);
+        objectCells.Add(replacement, cells);
+        paidCosts.Add(replacement, paidCosts[original] + cost);
+        paidCosts.Remove(original);
+        if (pausePurchases.Remove(original)) pausePurchases.Add(replacement);
+        original.SetActive(false);
+        if (Application.isPlaying) Destroy(original);
+        else DestroyImmediate(original);
+        MapVersion++;
+        return true;
     }
 
     public bool TryUpgradeBridge(Vector2Int cell)
@@ -480,7 +561,18 @@ private int ghostPrefabIndex = -1;
             return false;
         }
         var stone = Resources.Load<BuildingData>("StoneBridge");
-        var source = stone != null && stone.BuildingPrefab != null
+        if (stone == null) return false;
+        if (!IsBuildingUnlocked(stone.BuildingId))
+        {
+            storeUI?.ShowMessage("Unlock Stone Bridge in the Tech Tree first.");
+            return false;
+        }
+        if (!HasRequiredMayorsOffice(stone))
+        {
+            storeUI?.ShowMessage(OfficeRequirementMessage(stone));
+            return false;
+        }
+        var source = stone.BuildingPrefab != null
             ? stone.BuildingPrefab.GetComponent<SpriteChanger>() : null;
         var changer = owner.GetComponent<SpriteChanger>();
         if (source == null || changer == null || currency == null) return false;
@@ -774,11 +866,16 @@ private int ghostPrefabIndex = -1;
         if (definition == null || definition.BuildingId == "city_hall" ||
             definition.BuildingId == "road" || definition.BuildingId == "park" ||
             (definition.Category != BuildingData.BuildingCategory.Services && !RequiresLevelTwoOffice(definition))) return true;
+        return HasOperationalOffice(RequiresLevelTwoOffice(definition) ? 2 : 1);
+    }
+
+    internal bool HasOperationalOffice(int level)
+    {
         foreach (var building in FindObjectsByType<GridPlaceable>())
         {
             if (!building.isActiveAndEnabled || building.gameObject.scene != gameObject.scene) continue;
             if (building.IsMayorsOffice && building.IsOperational &&
-                building.OfficeLevel >= (RequiresLevelTwoOffice(definition) ? 2 : 1)) return true;
+                building.OfficeLevel >= level) return true;
         }
         return false;
     }
@@ -788,9 +885,34 @@ private int ghostPrefabIndex = -1;
             ? "Upgrade the Mayor's Office to level 2 to build " + definition.BuildingName + "."
             : "Build a Mayor's Office before constructing service buildings.";
 
-    private static bool RequiresLevelTwoOffice(BuildingData definition) => definition != null &&
-        (definition.BuildingId == "recycling_center" || definition.BuildingId == "water_park" ||
-            definition.BuildingId == "solar factory");
+    private static bool RequiresLevelTwoOffice(BuildingData definition) =>
+        definition != null && RequiresTechUnlock(definition.BuildingId);
+
+    internal static bool RequiresTechUnlock(string id) => id is "recycling_center" or "water_park" or
+        "solar factory" or "filtered factory" or "natural gas factory" or "stone_bridge";
+
+    private const string LevelFourSolarFactory = "solar factory";
+
+    internal bool MeetsTechPrerequisite(string id) =>
+        id != "natural gas factory" || unlockedBuildings.Contains("filtered factory");
+
+    internal bool IsBuildingUnlocked(string id) =>
+        id != LevelFourSolarFactory && MeetsTechPrerequisite(id) &&
+        (!RequiresTechUnlock(id) || unlockedBuildings.Contains(id));
+
+    internal bool TryUnlockBuilding(string id)
+    {
+        if (id == LevelFourSolarFactory || !RequiresTechUnlock(id) || !MeetsTechPrerequisite(id) ||
+            currency == null || !HasOperationalOffice(2) ||
+            !unlockedBuildings.Add(id)) return false;
+        if (!currency.TrySpend(TechUnlockCost))
+        {
+            unlockedBuildings.Remove(id);
+            return false;
+        }
+        storeUI?.RefreshAvailability();
+        return true;
+    }
 
 private bool HasReachedBuildingLimit(GameObject prefab)
 {

@@ -5,7 +5,7 @@ then Dawny tells you what happened and how many buildings were damaged. Press
 Continue to go back to the city. The fade takes 2 seconds each way, and the game
 returns to whatever speed you were using before.
 
-Dawny also explains the new city rules on days 3, 6, 8, 15, and 31.
+Dawny also explains the new city rules on days 3, 6, 8, 15, and 51.
 
 ## How to test it
 

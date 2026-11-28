@@ -45,9 +45,13 @@ public class BuildingStoreAdapter : MonoBehaviour
     public bool HasRequiredMayorsOffice(BuildingData building) =>
         placementSystem != null && placementSystem.HasRequiredMayorsOffice(building);
 
+    internal bool IsBuildingUnlocked(BuildingData building) =>
+        building != null && (!GridPlacementSystem.RequiresTechUnlock(building.BuildingId) ||
+            (placementSystem != null && placementSystem.IsBuildingUnlocked(building.BuildingId)));
+
     public bool SelectBuilding(BuildingData building)
     {
-        if (placementSystem == null || building == null || GetPlacementCost(building) < 0)
+        if (placementSystem == null || !IsBuildingUnlocked(building) || GetPlacementCost(building) < 0)
         {
             Debug.LogWarning("Missing placement system or building data.");
             return false;

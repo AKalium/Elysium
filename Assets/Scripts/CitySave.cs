@@ -21,6 +21,7 @@ internal sealed class CitySave
     public int freeRoadsUsed;
     public int foundingApartmentsUsed;
     public List<Placement> placements;
+    public List<string> unlockedBuildings;
     public Vector3 cameraPosition;
     public float cameraZoom;
     public int totalPollution;
@@ -46,6 +47,7 @@ internal sealed class CitySave
         public int constructionDay;
         public int residents;
         public bool foundingApartment;
+        public int officeLevel;
         public bool pausePurchase;
         public bool damaged;
         public DisasterKind disaster;

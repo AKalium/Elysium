@@ -14,22 +14,42 @@ public class GridPlaceable : MonoBehaviour
         (definition != null && definition.BuildingId == "city_hall");
     public int OfficeLevel { get; private set; } = 1;
     public const int OfficeUpgradeCost = 1000;
+    public const int OfficeUpgradePopulation = 50;
     public const int BridgeUpgradeCost = 100;
     internal void UpgradeBridgeDefinition(BuildingData stone) => definition = stone;
 
+    public bool CanUpgradeOffice(CurrencySystem wallet) =>
+        IsMayorsOffice && OfficeLevel < 2 && IsOperational &&
+        (GameState.Instance?.Population ?? 0) >= OfficeUpgradePopulation &&
+        wallet != null && wallet.CanAfford(OfficeUpgradeCost);
+
     public bool TryUpgradeOffice(CurrencySystem wallet)
     {
-        if (!IsMayorsOffice || OfficeLevel >= 2 || !IsOperational || wallet == null) return false;
+        if (!CanUpgradeOffice(wallet)) return false;
         var sprite = Resources.Load<Sprite>("MayorsOfficeLevel2");
         var renderer = GetComponent<SpriteRenderer>();
-        if (sprite == null || renderer == null || !wallet.TrySpend(OfficeUpgradeCost)) return false;
+        if (sprite == null || renderer == null || renderer.sprite == null || !wallet.TrySpend(OfficeUpgradeCost)) return false;
+        ApplyOfficeUpgrade(renderer, sprite);
+        return true;
+    }
+
+    internal void RestoreOfficeLevel(int level)
+    {
+        if (!IsMayorsOffice || OfficeLevel >= 2 || level != 2) return;
+        var renderer = GetComponent<SpriteRenderer>();
+        var sprite = Resources.Load<Sprite>("MayorsOfficeLevel2");
+        if (renderer != null && renderer.sprite != null && sprite != null)
+            ApplyOfficeUpgrade(renderer, sprite);
+    }
+
+    private void ApplyOfficeUpgrade(SpriteRenderer renderer, Sprite sprite)
+    {
         OfficeLevel = 2;
         Vector3 size = renderer.sprite.bounds.size;
         Vector3 scale = transform.localScale;
         renderer.sprite = sprite;
         transform.localScale = new Vector3(scale.x * size.x / sprite.bounds.size.x,
             scale.y * size.y / sprite.bounds.size.y, scale.z);
-        return true;
     }
     public bool IsRoad => definition != null && (definition.BuildingId == "road" || IsBridge);
     [Header("Placement Limits")]

@@ -2,7 +2,7 @@ internal static class CityRuleChanges
 {
     public const int LowHappinessDepartureDay = 3;
     public const int UnemploymentDepartureDay = 6;
-    public const int FullMissingServicePenaltyDay = 31;
+    public const int FullMissingServicePenaltyDay = 51;
 
     // Save files track how many announcements have been seen, in chronological order.
     public static readonly (int Day, string Message)[] Announcements =
@@ -14,7 +14,7 @@ internal static class CityRuleChanges
         (DisasterSystem.FirstDisasterDay,
             $"From day {DisasterSystem.FirstDisasterDay} onward, floods can occur at {DisasterSystem.FloodPollutionThreshold} total pollution and fires at {DisasterSystem.FirePollutionThreshold}."),
         (BuildingPollution.FirstFactoryPollutionIncreaseDay,
-            $"Starting tonight, each factory produces {BuildingPollution.InitialFactoryPollution + 1} pollution. That rate increases by 1 every {BuildingPollution.FactoryPollutionIncreaseInterval} days until it reaches {BuildingPollution.MaximumFactoryPollution} on day {BuildingPollution.MaximumFactoryPollutionDay}. More pollution lowers apartment happiness."),
+            $"Starting tonight, standard factories produce {BuildingPollution.FactoryPollutionForDay(BuildingPollution.FirstFactoryPollutionIncreaseDay)} pollution and filtered factories produce {BuildingPollution.FilteredFactoryPollutionForDay(BuildingPollution.FirstFactoryPollutionIncreaseDay)}. Both rates increase by 1 every {BuildingPollution.FactoryPollutionIncreaseInterval} days through day {BuildingPollution.MaximumFactoryPollutionDay}. More pollution lowers apartment happiness."),
         (FullMissingServicePenaltyDay,
             $"The first {FullMissingServicePenaltyDay - 1} days were a grace period. Starting today, missing services reduce apartment happiness by the full penalty.")
     };
