@@ -184,6 +184,7 @@ MonoBehaviour:
   showDay: 1
   speedButton: {fileID: 900000009}
   speedLabel: {fileID: 900000004}
+  techTreeFont: {fileID: 12800000, guid: 0cbaf99837834b1ebc102dbfbbbd94ba, type: 3}
 --- !u!1 &8573606614385167627
 GameObject:
   m_ObjectHideFlags: 0

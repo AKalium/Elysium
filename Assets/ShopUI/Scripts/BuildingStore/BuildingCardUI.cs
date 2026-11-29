@@ -2,10 +2,13 @@ using UnityEngine.EventSystems;
 using System;
 using UnityEngine;
 using UnityEngine.UI;
+using TMPro;
 
 public class BuildingCardUI : MonoBehaviour,
     IPointerEnterHandler, IPointerExitHandler
 {
+    private static readonly Color32 CardTextColor = new Color32(64, 43, 31, 255);
+
     [Header("UI References")]
     [SerializeField] private Image buildingIcon;
     [SerializeField] private Text buildingName;
@@ -15,7 +18,7 @@ public class BuildingCardUI : MonoBehaviour,
 
     private BuildingData buildingData;
     private TimeManager clock;
-    private int displayedPollution = -1;
+    private int displayedPollution = int.MinValue;
     [SerializeField] private Image cardBackground;
 
     [SerializeField] private Color normalColor = Color.white;
@@ -40,8 +43,13 @@ public class BuildingCardUI : MonoBehaviour,
         }
 
         buildingData = data;
+        foreach (var label in GetComponentsInChildren<Text>(true))
+            label.color = CardTextColor;
+        foreach (var label in GetComponentsInChildren<TMP_Text>(true))
+            label.color = CardTextColor;
+
         RefreshJobsBadge(data.JobsProvided);
-        displayedPollution = -1;
+        displayedPollution = int.MinValue;
         RefreshPollutionBadge();
 
         if (buildingName != null) buildingName.text = data.BuildingName;
@@ -61,6 +69,7 @@ public class BuildingCardUI : MonoBehaviour,
         if (data.BuildingIcon != null && buildingIcon != null)
         {
             buildingIcon.sprite = data.BuildingIcon;
+            buildingIcon.preserveAspect = true;
             buildingIcon.enabled = true;
         }
         else if (buildingIcon != null)
@@ -95,7 +104,6 @@ public class BuildingCardUI : MonoBehaviour,
             rect.anchoredPosition = new Vector2(6, -6);
             rect.sizeDelta = new Vector2(32, 32);
             var background = badge.GetComponent<Image>();
-            background.color = new Color32(24, 46, 62, 255);
             background.raycastTarget = false;
 
             var textObject = new GameObject("Count", typeof(RectTransform), typeof(Text));
@@ -112,15 +120,19 @@ public class BuildingCardUI : MonoBehaviour,
 
             text.fontSize = 18;
             text.fontStyle = FontStyle.Bold;
-            text.color = Color.white;
             text.alignment = TextAnchor.MiddleCenter;
             text.raycastTarget = false;
             existing = rect;
         }
         existing.gameObject.SetActive(jobs > 0);
         existing.SetAsLastSibling();
+        existing.GetComponent<Image>().color = new Color32(24, 46, 62, 255);
         var label = existing.GetComponentInChildren<Text>(true);
-        if (label != null) label.text = jobs.ToString();
+        if (label != null)
+        {
+            label.color = Color.white;
+            label.text = jobs.ToString();
+        }
     }
 
     private void LateUpdate() => RefreshPollutionBadge();
@@ -163,17 +175,21 @@ public class BuildingCardUI : MonoBehaviour,
 
             text.fontSize = 18;
             text.fontStyle = FontStyle.Bold;
-            text.color = Color.white;
             text.alignment = TextAnchor.MiddleCenter;
             text.raycastTarget = false;
             existing = rect;
         }
         existing.gameObject.SetActive(amount != 0);
-        existing.GetComponent<Image>().color = amount < 0
-            ? new Color32(30, 125, 65, 255) : new Color32(180, 35, 35, 255);
+        bool removesPollution = amount < 0;
+        existing.GetComponent<Image>().color = removesPollution
+            ? new Color32(87, 181, 100, 255) : Color.red;
         existing.SetAsLastSibling();
         var label = existing.GetComponentInChildren<Text>(true);
-        if (label != null) label.text = Mathf.Abs(amount).ToString();
+        if (label != null)
+        {
+            label.color = removesPollution ? Color.black : Color.white;
+            label.text = Mathf.Abs(amount).ToString();
+        }
     }
 
     private void OnEnable()

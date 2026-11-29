@@ -16,7 +16,8 @@ public class ApartmentStatsUI : MonoBehaviour
 
     private void UpdatePanelBounds()
     {
-        if (selected != null && selected.IsMayorsOffice)
+        if (selected != null && (selected.IsMayorsOffice ||
+            GridPlacementSystem.TryGetFactoryUpgrade(selected, out _, out _)))
         {
             Vector3 point = grid.PlacementCamera.WorldToScreenPoint(selected.transform.position);
             float officeWidth = Mathf.Min(300, Screen.width - 24);
@@ -60,14 +61,22 @@ public class ApartmentStatsUI : MonoBehaviour
         {
             if (!new RectInt(item.Anchor, item.Footprint).Contains(grid.HoveredCell)) continue;
             var building = item.Object.GetComponent<GridPlaceable>();
-            if (building != null && (building.IsApartment || building.IsMayorsOffice)) selected = building;
+            if (building != null && (building.IsApartment || building.IsMayorsOffice ||
+                (!grid.HasBuildingSelection && GridPlacementSystem.TryGetFactoryUpgrade(building, out _, out _))))
+                selected = building;
             break;
         }
     }
 
     public static void CalculateHappiness(GridPlacementSystem grid, GridPlaceable selected,
         out bool[] covered, out int residents, out int workforce, out int working,
-        out int unemployment, out int pollution, out int happiness)
+        out int unemployment, out int pollution, out int happiness) =>
+        CalculateHappiness(grid, selected, out covered, out residents, out workforce, out working,
+            out unemployment, out pollution, out happiness, out _, out _);
+
+    internal static void CalculateHappiness(GridPlacementSystem grid, GridPlaceable selected,
+        out bool[] covered, out int residents, out int workforce, out int working,
+        out int unemployment, out int pollution, out int happiness, out float serviceEffect, out int parkBonus)
     {
         covered = new bool[services.Length];
         float[] missingPenalties = GetMissingServicePenalties(grid);
@@ -92,13 +101,14 @@ public class ApartmentStatsUI : MonoBehaviour
         pollution = pollutionSystem != null ? Mathf.Min(20, pollutionSystem.TotalPollution / 10) : 0;
         happiness = selected.BaseHappiness - unemployment - pollution;
 
-        float serviceEffect = 0;
+        serviceEffect = 0;
         for (int i = 0; i < services.Length; i++)
         {
             serviceEffect += covered[i] ? 10 : -missingPenalties[i];
 
         }
-        happiness = Mathf.Clamp(Mathf.RoundToInt(happiness + serviceEffect + GetParkBonus(grid, selected)), 0, 100);
+        parkBonus = GetParkBonus(grid, selected);
+        happiness = Mathf.Clamp(Mathf.RoundToInt(happiness + serviceEffect + parkBonus), 0, 100);
     }
 
     public static float MissingServicePenalty(int normalPenalty, int day) =>
@@ -216,11 +226,16 @@ public class ApartmentStatsUI : MonoBehaviour
 
     private void OnGUI()
     {
-        if (DisasterSystem.IsCutsceneOpen) return;
+        if (DisasterSystem.IsCutsceneOpen || TechTreeUI.IsOpen) return;
         if (selected == null || !selected.isActiveAndEnabled) return;
         if (selected.IsMayorsOffice)
         {
             DrawOfficeUpgrade();
+            return;
+        }
+        if (GridPlacementSystem.TryGetFactoryUpgrade(selected, out string targetResource, out int upgradeCost))
+        {
+            DrawFactoryUpgrade(Resources.Load<BuildingData>(targetResource), upgradeCost);
             return;
         }
         CalculateHappiness(grid, selected, out var covered, out int residents, out int workforce,
@@ -249,6 +264,8 @@ public class ApartmentStatsUI : MonoBehaviour
             SetWhiteText(titleStyle);
             SetWhiteText(buttonStyle);
         }
+        bodyStyle.font = titleStyle.font = buttonStyle.font =
+            GameTypography.Resolve(Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf"));
         Color previousColor = GUI.color;
         Color previousContentColor = GUI.contentColor;
         GUI.contentColor = new Color32(55, 42, 32, 255);
@@ -277,7 +294,7 @@ public class ApartmentStatsUI : MonoBehaviour
         GUILayout.Label("Average happiness: " + Mathf.Clamp(happiness, 0, 100) + " / 100", titleStyle);
         GUILayout.Space(14);
         GUILayout.Label($"Resident income: ${dailyRevenue:N0}  (+{revenueBonus}% happiness bonus)", bodyStyle);
-        GUILayout.Label("Workers earn $6/day; factory workers add $7, solar factory workers add $10, and market workers add $3. Other residents earn $1/day.", bodyStyle);
+        GUILayout.Label("Workers earn $6/day. Standard factories add $7 per worker, filtered and solar factories add $10, natural gas factories add $12, and markets add $3. Other residents earn $1/day.", bodyStyle);
         GUILayout.Label("Services require every job to be filled before providing benefits. Upkeep still applies while understaffed.", bodyStyle);
         GUILayout.Label("Revenue bonus: +5% at 40 happiness, then +4 percentage points every 10 happiness, capped at +25% at 90.", bodyStyle);
         GUILayout.Space(14);
@@ -301,6 +318,47 @@ public class ApartmentStatsUI : MonoBehaviour
         GUI.contentColor = previousContentColor;
     }
 
+    private void DrawFactoryUpgrade(BuildingData target, int cost)
+    {
+        UpdatePanelBounds();
+        Color oldColor = GUI.color;
+        GUI.color = new Color32(112, 83, 69, 255);
+        GUI.DrawTexture(panel, Texture2D.whiteTexture);
+        GUI.color = new Color32(243, 233, 211, 255);
+        GUI.DrawTexture(new Rect(panel.x + 3, panel.y + 3, panel.width - 6, panel.height - 6), Texture2D.whiteTexture);
+        GUI.color = oldColor;
+
+        var label = new GUIStyle(GUI.skin.label)
+        {
+            font = GameTypography.Resolve(GUI.skin.label.font ?? GUI.skin.font),
+            fontSize = 17, alignment = TextAnchor.MiddleCenter
+        };
+        label.normal.textColor = new Color32(83, 60, 52, 255);
+        var button = new GUIStyle(GUI.skin.button)
+        {
+            font = GameTypography.Resolve(GUI.skin.button.font ?? GUI.skin.font)
+        };
+        GUI.Label(new Rect(panel.x + 8, panel.y + 12, panel.width - 40, 28), selected.Definition.BuildingName, label);
+        if (GUI.Button(new Rect(panel.xMax - 30, panel.y + 8, 22, 24), "X", button))
+        {
+            selected = null;
+            return;
+        }
+
+        string status = target == null ? "Upgrade unavailable" :
+            !grid.IsBuildingUnlocked(target.BuildingId) ? "Unlock in the Tech Tree first" :
+            !grid.HasRequiredMayorsOffice(target) ? "Requires Mayor's Office Level 2" :
+            !selected.IsOperational ? "Factory unavailable" : "Upgrade to " + target.BuildingName;
+        GUI.Label(new Rect(panel.x + 8, panel.y + 48, panel.width - 16, 28), status, label);
+
+        bool previousEnabled = GUI.enabled;
+        GUI.enabled = previousEnabled && grid.CanUpgradeFactory(selected, target, cost);
+        if (GUI.Button(new Rect(panel.x + 16, panel.y + 90, panel.width - 32, 42), $"Upgrade - ${cost:N0}", button) &&
+            grid.TryUpgradeFactory(selected, out var upgraded))
+            selected = GridPlacementSystem.TryGetFactoryUpgrade(upgraded, out _, out _) ? upgraded : null;
+        GUI.enabled = previousEnabled;
+    }
+
     private void DrawOfficeUpgrade()
     {
         UpdatePanelBounds();
@@ -314,11 +372,19 @@ public class ApartmentStatsUI : MonoBehaviour
         GUI.DrawTexture(new Rect(panel.x + 3, panel.y + 3, panel.width - 6, panel.height - 6), Texture2D.whiteTexture);
         GUI.color = Color.white;
         GUI.contentColor = new Color32(83, 60, 52, 255);
-        var label = new GUIStyle(GUI.skin.label) { fontSize = 17, alignment = TextAnchor.MiddleCenter };
+        var label = new GUIStyle(GUI.skin.label)
+        {
+            font = GameTypography.Resolve(GUI.skin.label.font ?? GUI.skin.font),
+            fontSize = 17, alignment = TextAnchor.MiddleCenter
+        };
+        var button = new GUIStyle(GUI.skin.button)
+        {
+            font = GameTypography.Resolve(GUI.skin.button.font ?? GUI.skin.font)
+        };
         label.normal.textColor = GUI.contentColor;
         GUI.Label(new Rect(panel.x + 8, panel.y + 12, panel.width - 40, 28),
             "Mayor's Office - Level " + selected.OfficeLevel, label);
-        if (GUI.Button(new Rect(panel.xMax - 30, panel.y + 8, 22, 24), "X"))
+        if (GUI.Button(new Rect(panel.xMax - 30, panel.y + 8, 22, 24), "X", button))
         {
             selected = null;
         }
@@ -328,12 +394,11 @@ public class ApartmentStatsUI : MonoBehaviour
             if (wallet == null) wallet = FindAnyObjectByType<CurrencySystem>();
             bool upgraded = selected.OfficeLevel >= 2;
             GUI.Label(new Rect(panel.x + 8, panel.y + 48, panel.width - 16, 28),
-                upgraded ? "Recycling, water parks, solar unlocked" : "Unlocks recycling, water parks, solar", label);
-            GUI.enabled = oldEnabled && !upgraded && selected.IsOperational &&
-                wallet != null && wallet.CanAfford(GridPlaceable.OfficeUpgradeCost);
+                upgraded ? "Research buildings in the Tech Tree" : "Enables Level 2 research in the Tech Tree", label);
+            GUI.enabled = oldEnabled && selected.CanUpgradeOffice(wallet);
             GUI.backgroundColor = new Color32(222, 175, 126, 255);
             if (GUI.Button(new Rect(panel.x + 16, panel.y + 90, panel.width - 32, 42),
-                upgraded ? "Level 2" : "Upgrade - $1,000"))
+                upgraded ? "Level 2" : $"Upgrade - {GridPlaceable.OfficeUpgradePopulation} residents / ${GridPlaceable.OfficeUpgradeCost:N0}", button))
                 selected.TryUpgradeOffice(wallet);
         }
         GUI.enabled = oldEnabled;

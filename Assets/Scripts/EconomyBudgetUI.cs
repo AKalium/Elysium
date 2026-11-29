@@ -119,7 +119,7 @@ public sealed class EconomyBudgetUI : MonoBehaviour
             day <= BuildingPollution.MaximumFactoryPollutionDay &&
             (day - BuildingPollution.FirstFactoryPollutionIncreaseDay) % BuildingPollution.FactoryPollutionIncreaseInterval == 0)
         {
-            return $"Each factory now produces {BuildingPollution.FactoryPollutionForDay(day)} pollution per day. Today's rate is added at the end of day {day}.";
+            return $"Standard factories now produce {BuildingPollution.FactoryPollutionForDay(day)} pollution per day and filtered factories produce {BuildingPollution.FilteredFactoryPollutionForDay(day)}. Today's rates are added at the end of day {day}.";
         }
 
         return null;
