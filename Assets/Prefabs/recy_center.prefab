@@ -96,7 +96,7 @@ SpriteRenderer:
   m_AdaptiveModeThreshold: 0.5
   m_SpriteTileMode: 0
   m_WasSpriteAssigned: 1
-  m_SpriteSortPoint: 0
+  m_SpriteSortPoint: 1
   m_BlendShapeWeights: []
 --- !u!114 &3352505365524385675
 MonoBehaviour:
@@ -116,6 +116,7 @@ MonoBehaviour:
   maxAllowed: 0
   buildingTypeId: recycling_center
   residentsProvided: 0
+  constructionDay: 1
 --- !u!114 &9098426915289063482
 MonoBehaviour:
   m_ObjectHideFlags: 0

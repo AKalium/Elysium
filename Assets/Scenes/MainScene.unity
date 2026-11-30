@@ -8647,7 +8647,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CitizenSpawner
   citizenPrefab: {fileID: 8376694411835269800, guid: 0a68045bbc30943a8b70712b17b740a9, type: 3}
   citizenCount: 5
-  maxCitizens: 20
+  maxCitizens: 30
   appearances:
   - characterName: ChrisRock
     walkUp:
@@ -10523,7 +10523,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: a318bd88c2ac4d94bb992fa543de4401, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  secondsPerDay: 50
+  secondsPerDay: 100
   startingHour: 8
   speed: 1
   nightOverlayOpacity: 0.4

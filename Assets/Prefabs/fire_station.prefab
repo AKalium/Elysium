@@ -13,7 +13,7 @@ GameObject:
   - component: {fileID: 11400000}
   - component: {fileID: 8713448422844792761}
   m_Layer: 0
-  m_Name: Fire Station
+  m_Name: fire_station
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -29,7 +29,7 @@ Transform:
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 3.12500000, y: 3.12500000, z: 1}
+  m_LocalScale: {x: 3.125, y: 3.125, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 0}
@@ -92,7 +92,7 @@ SpriteRenderer:
   m_AdaptiveModeThreshold: 0.5
   m_SpriteTileMode: 0
   m_WasSpriteAssigned: 1
-  m_SpriteSortPoint: 0
+  m_SpriteSortPoint: 1
   m_BlendShapeWeights: []
 --- !u!114 &11400000
 MonoBehaviour:
@@ -107,11 +107,12 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   footprint: {x: 3, y: 4}
-  definition: {fileID: 11400000, guid: 7ff47ab7271643a19af462819a52a5a3, type: 2}
   category: 0
+  definition: {fileID: 11400000, guid: 7ff47ab7271643a19af462819a52a5a3, type: 2}
   maxAllowed: 0
   buildingTypeId: fire_station
   residentsProvided: 0
+  constructionDay: 1
 --- !u!114 &8713448422844792761
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -126,3 +127,4 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::BuildingPollution
   tier: 0
   pollutionPerDay: 0
+  pollutionRemovalPerDay: 0
