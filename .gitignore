@@ -117,3 +117,5 @@ InitTestScene*.unity*
 .DS_Store
 *.csproj
 Assets/ElysiumBase.slnx.meta
+*.csproj
+Assembly-CSharp-Editor.csproj

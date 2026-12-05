@@ -15,9 +15,9 @@ MonoBehaviour:
   buildingId: fire_station
   buildingName: Fire Station
   price: 750
+  jobsProvided: 2
   dailyIncome: 0
   dailyUpkeep: 25
-  jobsProvided: 2
   category: 2
-  buildingIcon: {fileID: 21300000, guid: f7a2ec6270544fc3b369cf380bdf4e2e, type: 3}
+  buildingIcon: {fileID: -7668278418190013835, guid: 73a795c1db09d3746ad98a65d5653abe, type: 3}
   buildingPrefab: {fileID: 3349293597268598346, guid: b444f25ec2b74ea69b3358b29a92caaa, type: 3}

@@ -15,9 +15,9 @@ MonoBehaviour:
   buildingId: police_station
   buildingName: Police Station
   price: 500
+  jobsProvided: 2
   dailyIncome: 0
   dailyUpkeep: 18
-  jobsProvided: 2
   category: 2
-  buildingIcon: {fileID: 21300000, guid: 3f2c634655f24a2fb74601141521aca7, type: 3}
+  buildingIcon: {fileID: 2728945531603991871, guid: 5cc4bedb6f1bc0f4d883b421deb20f76, type: 3}
   buildingPrefab: {fileID: 3349293597268598346, guid: 5a156dbe800148baa9a099193ac7e05b, type: 3}

@@ -34,12 +34,25 @@ public class BuildingPollution : MonoBehaviour
     }
 
     internal const int InitialFactoryPollution = 8;
-    internal const int FirstFactoryPollutionIncreaseDay = 15;
+    internal const int FirstFactoryPollutionIncreaseDay = 13;
     internal const int FactoryPollutionIncreaseInterval = 3;
-    internal const int MaximumFactoryPollution = 18;
+    internal const int MaximumFactoryPollution = 17;
     private const int FilteredFactoryReduction = 2;
     internal const int MaximumFactoryPollutionDay = FirstFactoryPollutionIncreaseDay +
         (MaximumFactoryPollution - InitialFactoryPollution - 1) * FactoryPollutionIncreaseInterval;
+
+    public int GetPollutionRemovalForDay()
+    {
+        var definition = GetComponent<GridPlaceable>()?.Definition;
+        if (definition != null && definition.BuildingId == "recycling_center")
+        {
+            int residentialCount = GameState.Instance != null
+                ? GameState.Instance.ResidentialCount
+                : 0;
+            return residentialCount / 3;
+        }
+        return Mathf.Max(0, pollutionRemovalPerDay);
+    }
 
     public static int FactoryPollutionForDay(int day)
     {
@@ -52,7 +65,7 @@ public class BuildingPollution : MonoBehaviour
         FactoryPollutionForDay(day) - FilteredFactoryReduction;
 
     private const int InitialNaturalGasPollution = 5;
-    private const int FirstNaturalGasIncreaseDay = 21;
+    private const int FirstNaturalGasIncreaseDay = 16;
     private const int NaturalGasIncreaseInterval = 4;
     private const int MaximumNaturalGasPollution = 15;
 

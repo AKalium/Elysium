@@ -15,9 +15,9 @@ MonoBehaviour:
   buildingId: hospital
   buildingName: Hospital
   price: 1000
+  jobsProvided: 3
   dailyIncome: 0
   dailyUpkeep: 35
-  jobsProvided: 3
   category: 2
-  buildingIcon: {fileID: 21300000, guid: 42ac0b4fe29e6412e9dde3d633527ef1, type: 3}
+  buildingIcon: {fileID: 8802559959546800957, guid: 7fb37cd6780020c45a2927b76a9e35ee, type: 3}
   buildingPrefab: {fileID: 3349293597268598346, guid: 8af0a79952c6441e9c5cd0e0dc412ab6, type: 3}

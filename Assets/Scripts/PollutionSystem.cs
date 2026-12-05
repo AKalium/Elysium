@@ -5,7 +5,7 @@ using UnityEngine;
 public class PollutionSystem : MonoBehaviour
 {
     [SerializeField, Min(0)]
-    private int naturalDecayPerDay = 5;
+    private int naturalDecayPerDay = 7;
     
     [SerializeField] private TimeManager clock;
     
@@ -49,7 +49,7 @@ public class PollutionSystem : MonoBehaviour
                 continue;
 
             // Midnight supplies the new day; emissions belong to the day just completed.
-            dailyTotal += building.GetPollutionForDay(day - 1) - building.PollutionRemovalPerDay;
+            dailyTotal += building.GetPollutionForDay(day - 1) - building.GetPollutionRemovalForDay();
         }
 
         LastDailyPollution = dailyTotal;

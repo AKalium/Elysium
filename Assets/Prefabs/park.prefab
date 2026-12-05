@@ -13,7 +13,7 @@ GameObject:
   - component: {fileID: 11400000}
   - component: {fileID: 8713448422844792761}
   m_Layer: 0
-  m_Name: Park
+  m_Name: park
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -29,7 +29,7 @@ Transform:
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 3.12500000, y: 3.12500000, z: 1}
+  m_LocalScale: {x: 3.3, y: 3.3, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 0}
@@ -107,11 +107,12 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   footprint: {x: 3, y: 3}
-  definition: {fileID: 11400000, guid: 8c2010f33f9746bb87327e3eb737f177, type: 2}
   category: 0
+  definition: {fileID: 11400000, guid: 8c2010f33f9746bb87327e3eb737f177, type: 2}
   maxAllowed: 0
   buildingTypeId: park
   residentsProvided: 0
+  constructionDay: 1
 --- !u!114 &8713448422844792761
 MonoBehaviour:
   m_ObjectHideFlags: 0

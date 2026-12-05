@@ -15,9 +15,9 @@ MonoBehaviour:
   buildingId: school
   buildingName: School
   price: 600
+  jobsProvided: 3
   dailyIncome: 0
   dailyUpkeep: 20
-  jobsProvided: 3
   category: 2
-  buildingIcon: {fileID: 21300000, guid: 893eee25ac7941a58adb781f181d15b8, type: 3}
+  buildingIcon: {fileID: -6941036051569673570, guid: 6c8252218f7beca4dac1650de276ff04, type: 3}
   buildingPrefab: {fileID: 3349293597268598346, guid: 080508cfa5634435bdf751f90b692a34, type: 3}
