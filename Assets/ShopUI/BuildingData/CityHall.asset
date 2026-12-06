@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: CityHall
   m_EditorClassIdentifier: Assembly-CSharp::BuildingData
   buildingId: city_hall
-  buildingName: CityHall
+  buildingName: Mayor's office
   price: 250
   dailyIncome: 0
   dailyUpkeep: 2

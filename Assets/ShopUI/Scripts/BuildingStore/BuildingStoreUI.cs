@@ -47,6 +47,15 @@ public class BuildingStoreUI : MonoBehaviour
         RegisterResourceBuilding("WaterPark");
         RegisterResourceBuilding("FilteredFactory");
         RegisterResourceBuilding("NaturalGasFactory");
+        RegisterResourceBuilding("RecyclingFactory");
+        RegisterResourceBuilding("HybridFactory");
+        RegisterResourceBuilding("BiomassFactory");
+        RegisterResourceBuilding("LargerApartment");
+        RegisterResourceBuilding("GreenApartment");
+        RegisterResourceBuilding("GreenLargerApartment");
+        RegisterResourceBuilding("RecyclingApartments");
+        RegisterResourceBuilding("BeachResort");
+        RegisterResourceBuilding("ResourceRecoveryCenter");
         InitializeCards();
     }
 
@@ -271,7 +280,7 @@ public class BuildingStoreUI : MonoBehaviour
         }
     }
 
-    private void CloseStore()
+    internal void CloseStore()
     {
         if (storePanel != null) storePanel.SetActive(false);
         if (openStoreButton != null) openStoreButton.gameObject.SetActive(true);
@@ -282,6 +291,12 @@ public class BuildingStoreUI : MonoBehaviour
 
     private void OpenStore()
     {
+        if (placementAdapter != null && placementAdapter.IsReclaiming)
+        {
+            ShowMessage("Exit Land Reclamation to build.");
+            return;
+        }
+
         for (int i = 0; i < buildings.Length && i < buildingCards.Length; i++)
         {
             if (buildingCards[i] != null)

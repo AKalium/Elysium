@@ -6,12 +6,26 @@ using UnityEngine.EventSystems;
 [RequireComponent(typeof(ApartmentStatsUI))]
 public class GridPlacementSystem : MonoBehaviour {
     internal const int TechUnlockCost = 250;
+    private const int AdvancedTechUnlockCost = 500;
+    private static readonly string[] TierFourProjects = { "biomass_factory", "circular_apartments", "land_reclamation" };
+    internal const int ApartmentUpgradeCost = 50;
+    internal enum ApartmentUpgrade { Enlarge, Green, Recycling }
     private readonly HashSet<string> unlockedBuildings = new(System.StringComparer.Ordinal);
     [SerializeField] private DailyEconomy economy;
     private TimeEconomyHUD timeHUD;
     private EconomyBudgetUI budgetUI;
     [SerializeField] private Camera targetCamera;
     [SerializeField] private PerlinNoiseMap terrain;
+    internal const int ReclamationTileCost = 300;
+    internal const int DailyReclamationLimit = 5;
+    private TimeManager reclamationClock;
+    private int reclamationDay;
+    private int reclaimedTilesToday;
+    internal bool IsReclaiming { get; private set; }
+    internal string ReclamationError { get; private set; }
+    private int CurrentCityDay => reclamationClock != null ? reclamationClock.Day : 1;
+    internal int ReclamationTilesRemaining =>
+        reclamationDay == CurrentCityDay ? DailyReclamationLimit - reclaimedTilesToday : DailyReclamationLimit;
     [SerializeField, Min(0.01f)] private float cellSize = 1f;
     [SerializeField, Min(1)] private int gridWidth = 100;
     [SerializeField, Min(1)] private int gridHeight = 100;
@@ -116,6 +130,7 @@ private int ghostPrefabIndex = -1;
     private void Start()
     {
         if (restoredMap || CitySaveSlots.PendingLoad != null || IsRoadAt(CentralRoadCell)) return;
+        var stoneBridgePrefab = Resources.Load<BuildingData>("StoneBridge")?.BuildingPrefab;
         foreach (var prefab in placeablePrefabs)
         {
             if (prefab == null || prefab.name != "road") continue;
@@ -125,11 +140,8 @@ private int ghostPrefabIndex = -1;
             {
                 var tile = new Vector2Int(i,0);
                 tile += CentralRoadCell;
-                if (!IsWaterCell(tile)) TryPlaceInternal(prefab, tile, true, out _);
-                else {
-                    var bridge = placeablePrefabs[11];
-                    TryPlaceInternal(bridge, tile, true, out _);
-                }
+                var startingPrefab = IsWaterCell(tile) ? stoneBridgePrefab : prefab;
+                TryPlaceInternal(startingPrefab, tile, true, out _);
             }
             return;
         }
@@ -149,6 +161,7 @@ private int ghostPrefabIndex = -1;
     private void Awake() 
     {
         if (terrain == null) terrain = FindAnyObjectByType<PerlinNoiseMap>();
+        reclamationClock = FindAnyObjectByType<TimeManager>();
         var bridge = Resources.Load<BuildingData>("Bridge");
         if (bridge != null) RegisterBuilding(bridge);
         var stoneBridge = Resources.Load<BuildingData>("StoneBridge");
@@ -161,6 +174,24 @@ private int ghostPrefabIndex = -1;
         if (filteredFactory != null) RegisterBuilding(filteredFactory);
         var naturalGasFactory = Resources.Load<BuildingData>("NaturalGasFactory");
         if (naturalGasFactory != null) RegisterBuilding(naturalGasFactory);
+        var recyclingFactory = Resources.Load<BuildingData>("RecyclingFactory");
+        if (recyclingFactory != null) RegisterBuilding(recyclingFactory);
+        var hybridFactory = Resources.Load<BuildingData>("HybridFactory");
+        if (hybridFactory != null) RegisterBuilding(hybridFactory);
+        var biomassFactory = Resources.Load<BuildingData>("BiomassFactory");
+        if (biomassFactory != null) RegisterBuilding(biomassFactory);
+        var largerApartment = Resources.Load<BuildingData>("LargerApartment");
+        if (largerApartment != null) RegisterBuilding(largerApartment);
+        var greenApartment = Resources.Load<BuildingData>("GreenApartment");
+        if (greenApartment != null) RegisterBuilding(greenApartment);
+        var greenLargerApartment = Resources.Load<BuildingData>("GreenLargerApartment");
+        if (greenLargerApartment != null) RegisterBuilding(greenLargerApartment);
+        var recyclingApartments = Resources.Load<BuildingData>("RecyclingApartments");
+        if (recyclingApartments != null) RegisterBuilding(recyclingApartments);
+        var beachResort = Resources.Load<BuildingData>("BeachResort");
+        if (beachResort != null) RegisterBuilding(beachResort);
+        var recoveryCenter = Resources.Load<BuildingData>("ResourceRecoveryCenter");
+        if (recoveryCenter != null) RegisterBuilding(recoveryCenter);
         startingRoadCell = FindStartingRoadCell();
 
         //initialize audio
@@ -201,7 +232,13 @@ private int ghostPrefabIndex = -1;
     if (DisasterSystem.IsCutsceneOpen || CityPauseMenu.BlocksGameplayInput)
     {
         hasHoveredCell = false;
+        if (IsReclaiming) UpdatePlacementPreview();
         ResetStrokes();
+        return;
+    }
+    if (IsReclaiming)
+    {
+        UpdateReclamation();
         return;
     }
     UpdateSelection();
@@ -212,6 +249,66 @@ private int ghostPrefabIndex = -1;
     HandlePlacementInput();
     HandleDeletionInput();
 }
+
+    internal void ToggleReclamationMode()
+    {
+        if (!IsReclaiming && !IsBuildingUnlocked("land_reclamation")) return;
+        IsReclaiming = !IsReclaiming;
+        ReclamationError = null;
+        if (IsReclaiming) storeUI?.CloseStore();
+        SelectPlaceable(-1);
+        GetComponent<ApartmentStatsUI>().ClearSelection();
+        hasHoveredCell = false;
+        UpdatePlacementPreview();
+        UpdateGhostPreview();
+    }
+
+    private void UpdateReclamation()
+    {
+        var mouse = Mouse.current;
+        if (Keyboard.current?.escapeKey.wasPressedThisFrame == true ||
+            mouse?.rightButton.wasPressedThisFrame == true)
+        {
+            ToggleReclamationMode();
+            return;
+        }
+
+        UpdateHoveredCell();
+        if (hasHoveredCell && mouse.leftButton.wasPressedThisFrame)
+        {
+            ReclamationError = ReclamationFailure(hoveredCell);
+            if (ReclamationError == null && currency.TrySpend(ReclamationTileCost))
+            {
+                terrain.ReclaimAt(CellToWorld(hoveredCell));
+                if (reclamationDay != CurrentCityDay) reclaimedTilesToday = 0;
+                reclamationDay = CurrentCityDay;
+                reclaimedTilesToday++;
+                MapVersion++;
+                RebuildGridVisual();
+                hoveredCellIsValid = false;
+            }
+        }
+        UpdatePlacementPreview();
+    }
+
+    private string ReclamationFailure(Vector2Int cell)
+    {
+        if (terrain == null || !FitsGrid(cell, Vector2Int.one) || cellOwners.ContainsKey(cell) ||
+            !terrain.CanReclaimAt(CellToWorld(cell)))
+            return "Choose an empty sea tile.";
+        if (ReclamationTilesRemaining <= 0) return "Daily limit reached.";
+        if (!currency.CanAfford(ReclamationTileCost)) return $"You need ${ReclamationTileCost:N0}.";
+        foreach (var direction in NeighborDirections)
+        {
+            var neighbor = cell + direction;
+            if (FitsGrid(neighbor, Vector2Int.one) &&
+                (terrain.IsLandAt(CellToWorld(neighbor)) ||
+                 (cellOwners.TryGetValue(neighbor, out var owner) &&
+                  owner.GetComponent<GridPlaceable>().IsBridge)))
+                return null;
+        }
+        return "Choose a tile next to land or a bridge.";
+    }
 
     private void OnDestroy() 
     {
@@ -257,18 +354,18 @@ private int ghostPrefabIndex = -1;
     private bool TryPlaceInternal(GameObject prefab, Vector2Int cell, bool startingRoad, out GameObject placedObject)
     {
         placedObject = null;
-        if (prefab == null)
+        if (prefab == null || (IsReclaiming && !startingRoad))
         {
             return false;
         }
 
         var definition = prefab.GetComponent<GridPlaceable>()?.Definition;
-        if (definition != null && !IsBuildingUnlocked(definition.BuildingId))
+        if (!startingRoad && definition != null && !IsBuildingUnlocked(definition.BuildingId))
         {
             storeUI?.ShowMessage("Unlock " + definition.BuildingName + " in the Tech Tree first.");
             return false;
         }
-        if (!HasRequiredMayorsOffice(definition))
+        if (!startingRoad && !HasRequiredMayorsOffice(definition))
         {
             if (storeUI != null) storeUI.ShowMessage(OfficeRequirementMessage(definition));
             return false;
@@ -289,11 +386,13 @@ private int ghostPrefabIndex = -1;
         if (startingRoad) cost = 0;
         else if (cost > 0 && !currency.CanAfford(cost)) return false;
         var placeable = prefab.GetComponent<GridPlaceable>();
-        if (!CanPlace(cell, footprint, placeable != null && placeable.RequiresWater))
+        if (!CanPlace(cell, footprint, placeable))
     {
     if (storeUI != null)
     {
-        storeUI.ShowMessage("Can't place building here!");
+        storeUI.ShowMessage(IsBeachResort(placeable)
+            ? "Beach Resorts need a clear 3 × 3 area with sand at the center and at least two sea tiles."
+            : "Can't place building here!");
     }
 
     return false;
@@ -370,7 +469,12 @@ private int ghostPrefabIndex = -1;
 
     internal void CaptureMap(CitySave save)
     {
+        terrain?.CaptureTerrain(save);
+        save.startingRoadCell = CentralRoadCell;
+        save.reclamationDay = reclamationDay;
+        save.reclaimedTilesToday = reclaimedTilesToday;
         save.balance = currency.ExactBalance;
+        save.unhousedResidents = GameState.Instance?.UnhousedResidents ?? 0;
         save.unlockedBuildings = new List<string>(unlockedBuildings);
         save.freeRoadsUsed = freeRoadsUsed;
         save.foundingApartmentsUsed = foundingApartmentsUsed;
@@ -437,6 +541,13 @@ private int ghostPrefabIndex = -1;
         if (restoredMap || objectCells.Count != 0)
             throw new System.InvalidOperationException("A saved city must be restored into a fresh scene.");
 
+        terrain?.RestoreTerrain(save);
+        if (save.hasTerrainSeed && FitsGrid(save.startingRoadCell, Vector2Int.one))
+            startingRoadCell = save.startingRoadCell;
+        reclamationDay = save.reclamationDay;
+        reclaimedTilesToday = Mathf.Clamp(save.reclaimedTilesToday, 0, DailyReclamationLimit);
+        RebuildGridVisual();
+
         var gameState = GameState.Instance;
         if (gameState != null) gameState.RestoringMap = true;
         try
@@ -487,12 +598,13 @@ private int ghostPrefabIndex = -1;
         roadNetworkDirty = true;
         restoredMap = true;
         MapVersion++;
+        gameState?.RestoreUnhousedResidents(save.unhousedResidents);
         gameState?.RefreshPopulation();
     }
 
-    internal static bool TryGetFactoryUpgrade(GridPlaceable factory, out string targetResource, out int cost)
+    internal static bool TryGetBuildingUpgrade(GridPlaceable building, out string targetResource, out int cost)
     {
-        switch (factory?.Definition?.BuildingId)
+        switch (building?.Definition?.BuildingId)
         {
             case "factory":
                 targetResource = "FilteredFactory";
@@ -502,6 +614,22 @@ private int ghostPrefabIndex = -1;
                 targetResource = "NaturalGasFactory";
                 cost = 150;
                 return true;
+            case "natural gas factory":
+                targetResource = "RecyclingFactory";
+                cost = 150;
+                return true;
+            case "recycling factory":
+                targetResource = "HybridFactory";
+                cost = 250;
+                return true;
+            case "hybrid factory":
+                targetResource = "BiomassFactory";
+                cost = 500;
+                return true;
+            case "recycling_center":
+                targetResource = "ResourceRecoveryCenter";
+                cost = 350;
+                return true;
             default:
                 targetResource = null;
                 cost = 0;
@@ -509,26 +637,59 @@ private int ghostPrefabIndex = -1;
         }
     }
 
-    internal bool CanUpgradeFactory(GridPlaceable factory, BuildingData target, int cost) =>
-        factory != null && factory.IsOperational && objectCells.ContainsKey(factory.gameObject) &&
+    internal bool CanUpgradeBuilding(GridPlaceable building, BuildingData target, int cost) =>
+        building != null && building.IsOperational && objectCells.ContainsKey(building.gameObject) &&
         target != null && IsBuildingUnlocked(target.BuildingId) && HasRequiredMayorsOffice(target) &&
         currency != null && currency.CanAfford(cost);
 
-    internal bool TryUpgradeFactory(GridPlaceable factory, out GridPlaceable upgraded)
+    internal bool TryUpgradeBuilding(GridPlaceable building, out GridPlaceable upgraded)
     {
         upgraded = null;
-        if (!TryGetFactoryUpgrade(factory, out string resource, out int cost)) return false;
+        if (!TryGetBuildingUpgrade(building, out string resource, out int cost)) return false;
         var target = Resources.Load<BuildingData>(resource);
-        if (!CanUpgradeFactory(factory, target, cost)) return false;
+        if (!CanUpgradeBuilding(building, target, cost)) return false;
+        return TryReplaceBuilding(building, target, cost, out upgraded);
+    }
 
+    internal bool TryUpgradeApartment(GridPlaceable apartment, ApartmentUpgrade upgrade, out GridPlaceable upgraded)
+    {
+        upgraded = null;
+        var target = GetApartmentUpgrade(apartment, upgrade);
+        if (!CanUpgradeApartment(apartment, target)) return false;
+        return TryReplaceBuilding(apartment, target, ApartmentUpgradeCost, out upgraded);
+    }
+
+    internal BuildingData GetApartmentUpgrade(GridPlaceable apartment, ApartmentUpgrade upgrade)
+    {
+        string resource = (apartment?.Definition?.BuildingId, upgrade) switch
+        {
+            ("apartment", ApartmentUpgrade.Enlarge) => "LargerApartment",
+            ("apartment", ApartmentUpgrade.Green) => "GreenApartment",
+            ("larger_apartment", ApartmentUpgrade.Green) or ("green_apartment", ApartmentUpgrade.Enlarge) => "GreenLargerApartment",
+            ("green_larger_apartment", ApartmentUpgrade.Recycling) => "RecyclingApartments",
+            _ => null
+        };
+        var target = resource != null ? Resources.Load<BuildingData>(resource) : null;
+        return target != null && IsBuildingUnlocked(target.BuildingId) ? target : null;
+    }
+
+    internal bool CanUpgradeApartment(GridPlaceable apartment, BuildingData target) =>
+        apartment != null && apartment.IsApartment && target != null &&
+        apartment.IsOperational && objectCells.ContainsKey(apartment.gameObject) &&
+        HasRequiredMayorsOffice(target) && currency != null && currency.CanAfford(ApartmentUpgradeCost);
+
+    private bool TryReplaceBuilding(GridPlaceable building, BuildingData target, int cost, out GridPlaceable upgraded)
+    {
+        upgraded = null;
+        if (target == null) return false;
         var prefab = target.BuildingPrefab;
         var targetPlaceable = prefab != null ? prefab.GetComponent<GridPlaceable>() : null;
         if (targetPlaceable == null || targetPlaceable.Definition != target ||
-            targetPlaceable.Footprint != factory.Footprint) return false;
+            targetPlaceable.Footprint != building.Footprint) return false;
 
-        var original = factory.gameObject;
+        var original = building.gameObject;
         var cells = objectCells[original];
-        var replacement = CreatePlacement(prefab, cells[0], factory.Footprint);
+        var replacement = CreatePlacement(prefab, cells[0], building.Footprint);
         if (!currency.TrySpend(cost))
         {
             Destroy(replacement);
@@ -536,7 +697,9 @@ private int ghostPrefabIndex = -1;
         }
 
         upgraded = replacement.GetComponent<GridPlaceable>();
-        upgraded.InitializeConstructionDay(factory.ConstructionDay);
+        upgraded.InitializeConstructionDay(building.ConstructionDay);
+        if (building.IsApartment)
+            upgraded.RestoreResidents(building.SavedResidents, building.IsFoundingApartment);
         foreach (var cell in cells) cellOwners[cell] = replacement;
         objectCells.Remove(original);
         objectCells.Add(replacement, cells);
@@ -546,6 +709,7 @@ private int ghostPrefabIndex = -1;
         original.SetActive(false);
         if (Application.isPlaying) Destroy(original);
         else DestroyImmediate(original);
+        if (upgraded.IsApartment) GameState.Instance?.RefreshPopulation();
         MapVersion++;
         return true;
     }
@@ -737,7 +901,9 @@ private int ghostPrefabIndex = -1;
             else earningsArrivals++;
             if (home.ResidentsProvided >= home.HousingCapacity) vacancies.RemoveAt(index);
         }
-        GameState.Instance?.RefreshPopulation();
+        var state = GameState.Instance;
+        population += state?.UnhousedResidents ?? 0;
+        state?.RefreshPopulation();
         int arrived = happinessArrivals + earningsArrivals;
         int departed = unhappyDepartures + unemployedDepartures;
         long closing = population + arrived - departed;
@@ -854,7 +1020,7 @@ private int ghostPrefabIndex = -1;
     public void SelectPlaceable(int index) 
     {
         ResetStrokes();
-        if (index < 0 || index >= placeablePrefabs.Length || placeablePrefabs[index] == null)
+        if (IsReclaiming || index < 0 || index >= placeablePrefabs.Length || placeablePrefabs[index] == null)
         {
             selectedPrefabIndex = -1;
             return;
@@ -865,8 +1031,9 @@ private int ghostPrefabIndex = -1;
     {
         if (definition == null || definition.BuildingId == "city_hall" ||
             definition.BuildingId == "road" || definition.BuildingId == "park" ||
-            (definition.Category != BuildingData.BuildingCategory.Services && !RequiresLevelTwoOffice(definition))) return true;
-        return HasOperationalOffice(RequiresLevelTwoOffice(definition) ? 2 : 1);
+            (definition.Category != BuildingData.BuildingCategory.Services && !RequiresTechUnlock(definition.BuildingId))) return true;
+        return HasOperationalOffice(RequiresTechUnlock(definition.BuildingId)
+            ? RequiredResearchOfficeLevel(definition.BuildingId) : 1);
     }
 
     internal bool HasOperationalOffice(int level)
@@ -881,37 +1048,73 @@ private int ghostPrefabIndex = -1;
     }
 
     public static string OfficeRequirementMessage(BuildingData definition) =>
-        RequiresLevelTwoOffice(definition)
-            ? "Upgrade the Mayor's Office to level 2 to build " + definition.BuildingName + "."
+        definition != null && RequiresTechUnlock(definition.BuildingId)
+            ? $"Upgrade the Mayor's Office to level {RequiredResearchOfficeLevel(definition.BuildingId)} to build {definition.BuildingName}."
             : "Build a Mayor's Office before constructing service buildings.";
 
-    private static bool RequiresLevelTwoOffice(BuildingData definition) =>
-        definition != null && RequiresTechUnlock(definition.BuildingId);
+    internal static int RequiredResearchOfficeLevel(string id) => IsTierFourProject(id) ? 4 :
+        id is "recycling factory" or "hybrid factory" or "recycling_apartments" or "beach_resort" or
+            "resource_recovery_center" ? 3 : 2;
+
+    internal static int ResearchCost(string id) =>
+        id == "land_reclamation" ? 1000 :
+        RequiredResearchOfficeLevel(id) >= 4 ? AdvancedTechUnlockCost : TechUnlockCost;
+
+    private static bool IsTierFourProject(string id) => System.Array.IndexOf(TierFourProjects, id) >= 0;
 
     internal static bool RequiresTechUnlock(string id) => id is "recycling_center" or "water_park" or
-        "solar factory" or "filtered factory" or "natural gas factory" or "stone_bridge";
+        "solar factory" or "filtered factory" or "natural gas factory" or "stone_bridge" or "larger_apartment" or
+        "green_apartment" or "green_larger_apartment" or "recycling factory" or "hybrid factory" or
+        "recycling_apartments" or "beach_resort" or "resource_recovery_center" || IsTierFourProject(id);
 
     private const string LevelFourSolarFactory = "solar factory";
 
-    internal bool MeetsTechPrerequisite(string id) =>
-        id != "natural gas factory" || unlockedBuildings.Contains("filtered factory");
+    internal bool MeetsTechPrerequisite(string id) => id switch
+    {
+        "natural gas factory" => IsBuildingUnlocked("filtered factory"),
+        "recycling factory" => IsBuildingUnlocked("natural gas factory"),
+        "hybrid factory" => IsBuildingUnlocked("recycling factory"),
+        "recycling_apartments" => IsBuildingUnlocked("green_larger_apartment"),
+        "resource_recovery_center" => IsBuildingUnlocked("recycling_center"),
+        _ => true
+    };
 
-    internal bool IsBuildingUnlocked(string id) =>
-        id != LevelFourSolarFactory && MeetsTechPrerequisite(id) &&
-        (!RequiresTechUnlock(id) || unlockedBuildings.Contains(id));
+    internal bool IsBuildingUnlocked(string id) => id == "green_larger_apartment"
+        ? IsBuildingUnlocked("green_apartment") && IsBuildingUnlocked("larger_apartment")
+        : id != LevelFourSolarFactory && MeetsTechPrerequisite(id) &&
+            (!RequiresTechUnlock(id) || unlockedBuildings.Contains(id));
 
     internal bool TryUnlockBuilding(string id)
     {
-        if (id == LevelFourSolarFactory || !RequiresTechUnlock(id) || !MeetsTechPrerequisite(id) ||
-            currency == null || !HasOperationalOffice(2) ||
+        if (!IsResearchProject(id) ||
+            !MeetsTechPrerequisite(id) ||
+            currency == null || !HasOperationalOffice(RequiredResearchOfficeLevel(id)) ||
             !unlockedBuildings.Add(id)) return false;
-        if (!currency.TrySpend(TechUnlockCost))
+        if (!currency.TrySpend(ResearchCost(id)))
         {
             unlockedBuildings.Remove(id);
             return false;
         }
         storeUI?.RefreshAvailability();
         return true;
+    }
+
+    private static bool IsResearchProject(string id) =>
+        id != LevelFourSolarFactory && id != "green_larger_apartment" && RequiresTechUnlock(id);
+
+    internal int CompleteAllResearch()
+    {
+        int completed = 0;
+        foreach (var prefab in placeablePrefabs)
+        {
+            if (prefab == null) continue;
+            string id = prefab.GetComponent<GridPlaceable>()?.Definition?.BuildingId;
+            if (IsResearchProject(id) && unlockedBuildings.Add(id)) completed++;
+        }
+        foreach (string id in TierFourProjects)
+            if (unlockedBuildings.Add(id)) completed++;
+        storeUI?.RefreshAvailability();
+        return completed;
     }
 
 private bool HasReachedBuildingLimit(GameObject prefab)
@@ -939,26 +1142,37 @@ private bool HasReachedBuildingLimit(GameObject prefab)
         anchor.x >= 0 && anchor.y >= 0 &&
         anchor.x <= gridWidth - footprint.x && anchor.y <= gridHeight - footprint.y;
 
-    private bool CanPlace(Vector2Int anchor, Vector2Int footprint, bool bridge)
+    private static bool IsBeachResort(GridPlaceable building) =>
+        building != null && building.Definition?.BuildingId == "beach_resort";
+
+    private bool CanPlace(Vector2Int anchor, Vector2Int footprint, GridPlaceable building)
     {
         if (!FitsGrid(anchor, footprint))
         {
             return false;
         }
 
+        bool beachResort = IsBeachResort(building);
+        if (beachResort && (terrain == null ||
+            !terrain.IsSandAt(CellToWorld(anchor + new Vector2Int(1, 1))))) return false;
+
+        bool requiresWater = building != null && building.RequiresWater;
+        int seaTiles = 0;
         for (int x = 0; x < footprint.x; x++)
         {
             for (int y = 0; y < footprint.y; y++)
             {
                 Vector2Int cell = anchor + new Vector2Int(x, y);
-                if (cellOwners.ContainsKey(cell) || IsWaterCell(cell) != bridge)
+                bool water = IsWaterCell(cell);
+                if (cellOwners.ContainsKey(cell) || (!beachResort && water != requiresWater))
                 {
                     return false;
                 }
+                if (water) seaTiles++;
             }
         }
 
-        return true;
+        return !beachResort || seaTiles >= 2;
     }
 
     private bool IsWaterCell(Vector2Int cell) => terrain != null && terrain.IsWaterAt(CellToWorld(cell));
@@ -1211,6 +1425,13 @@ private bool HasReachedBuildingLimit(GameObject prefab)
 
         Vector3 worldPosition = ray.GetPoint(distance);
         hoveredCell = WorldToCell(worldPosition);
+        if (IsReclaiming)
+        {
+            hoveredFootprint = Vector2Int.one;
+            hasHoveredCell = FitsGrid(hoveredCell, hoveredFootprint);
+            hoveredCellIsValid = hasHoveredCell && ReclamationFailure(hoveredCell) == null;
+            return;
+        }
         hoveredFootprint = selectedPrefabIndex >= 0
             ? GetFootprint(placeablePrefabs[selectedPrefabIndex])
             : Vector2Int.one;
@@ -1218,7 +1439,7 @@ private bool HasReachedBuildingLimit(GameObject prefab)
             ? placeablePrefabs[selectedPrefabIndex].GetComponent<GridPlaceable>()
             : null;
         hoveredCellIsValid = selectedPrefabIndex >= 0 &&
-    CanPlace(hoveredCell, hoveredFootprint, placeable != null && placeable.RequiresWater) &&
+    CanPlace(hoveredCell, hoveredFootprint, placeable) &&
     !HasReachedBuildingLimit(placeablePrefabs[selectedPrefabIndex]) &&
     HasRequiredMayorsOffice(placeable?.Definition) &&
     ((placeable != null && placeable.IsRoad) ||
@@ -1315,6 +1536,18 @@ hasHoveredCell = true;
         MeshFilter meshFilter = gridObject.AddComponent<MeshFilter>();
         MeshRenderer meshRenderer = gridObject.AddComponent<MeshRenderer>();
         gridMesh = new Mesh { name = "Placement Grid", indexFormat = UnityEngine.Rendering.IndexFormat.UInt32 };
+        RebuildGridVisual();
+        meshFilter.sharedMesh = gridMesh;
+        gridMaterial = new Material(shader) { color = gridColor };
+        meshRenderer.sharedMaterial = gridMaterial;
+        meshRenderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        meshRenderer.receiveShadows = false;
+    }
+
+    private void RebuildGridVisual()
+    {
+        if (gridMesh == null) return;
+        gridMesh.Clear();
         var vertices = new List<Vector3>();
         var waterCells = new bool[gridWidth, gridHeight];
         for (int x = 0; x < gridWidth; x++)
@@ -1350,12 +1583,6 @@ hasHoveredCell = true;
         gridMesh.SetVertices(vertices);
         gridMesh.SetIndices(indices, MeshTopology.Lines, 0);
         gridMesh.RecalculateBounds();
-        meshFilter.sharedMesh = gridMesh;
-
-        gridMaterial = new Material(shader) { color = gridColor };
-        meshRenderer.sharedMaterial = gridMaterial;
-        meshRenderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-        meshRenderer.receiveShadows = false;
     }
 
     private void CreateGhostPreview()
@@ -1459,7 +1686,7 @@ private void UpdateGhostPreview()
         }
 
         bool inspectingDemolition = Keyboard.current != null && (Keyboard.current.leftShiftKey.isPressed || Keyboard.current.rightShiftKey.isPressed);
-        bool showPreview = hasHoveredCell && selectedPrefabIndex >= 0 && !inspectingDemolition;
+        bool showPreview = hasHoveredCell && (IsReclaiming || (selectedPrefabIndex >= 0 && !inspectingDemolition));
         previewRenderer.gameObject.SetActive(showPreview);
         if (!showPreview)
         {

@@ -144,12 +144,14 @@ public class BuildingCardUI : MonoBehaviour,
         var pollution = buildingData.BuildingPrefab != null
             ? buildingData.BuildingPrefab.GetComponent<BuildingPollution>() : null;
         int amount = pollution != null ? pollution.GetPollutionForDay(clock != null ? clock.Day : 1) : 0;
-        if (pollution != null && pollution.PollutionRemovalPerDay > 0)
-            amount = -pollution.PollutionRemovalPerDay;
+        int removal = pollution != null ? pollution.GetPollutionRemovalForDay() : 0;
+        bool removesPollution = pollution != null && pollution.PollutionRemovalPerDay > 0;
+        if (removesPollution)
+            amount = -removal;
         if (displayedPollution == amount) return;
         displayedPollution = amount;
         Transform existing = transform.Find("PollutionBadge");
-        if (existing == null && amount == 0) return;
+        if (existing == null && amount == 0 && !removesPollution) return;
         if (existing == null)
         {
             var badge = new GameObject("PollutionBadge", typeof(RectTransform), typeof(Image), typeof(LayoutElement));
@@ -179,8 +181,7 @@ public class BuildingCardUI : MonoBehaviour,
             text.raycastTarget = false;
             existing = rect;
         }
-        existing.gameObject.SetActive(amount != 0);
-        bool removesPollution = amount < 0;
+        existing.gameObject.SetActive(amount != 0 || removesPollution);
         existing.GetComponent<Image>().color = removesPollution
             ? new Color32(87, 181, 100, 255) : Color.red;
         existing.SetAsLastSibling();

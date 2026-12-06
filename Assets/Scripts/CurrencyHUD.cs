@@ -58,7 +58,12 @@ public class CurrencyHUD : MonoBehaviour
             employmentText.text = $"Employment: {employed}/{workers} ({employment:P0})";
 
         if (occupancyText != null)
-            occupancyText.text = $"Occupancy: {residents}/{capacity} ({occupancy:P0})";
+        {
+            int unhoused = GameState.Instance?.UnhousedResidents ?? 0;
+            occupancyText.text = unhoused > 0
+                ? $"Population: {(long)residents + unhoused:N0} ({residents:N0} housed)"
+                : $"Occupancy: {residents}/{capacity} ({occupancy:P0})";
+        }
     }
 
     private void UpdateCoins(int balance)

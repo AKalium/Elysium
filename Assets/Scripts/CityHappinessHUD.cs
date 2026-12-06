@@ -49,7 +49,7 @@ public class CityHappinessHUD : MonoBehaviour
             "HAPPINESS BREAKDOWN\n\n" +
             $"Base happiness: +{totalBase / totalResidents:0.0}\n" +
             $"Public services: {totalServices / totalResidents:+0.0;-0.0;0.0}\n" +
-            $"Nearby parks: +{totalParks / totalResidents:0.0}\n" +
+            $"Nearby parks and resorts: +{totalParks / totalResidents:0.0}\n" +
             $"Unemployment: -{totalUnemployment / totalResidents:0.0}\n" +
             $"Pollution: -{totalPollution / totalResidents:0.0}\n\n" +
             $"Overall happiness: {average:0} / 100";

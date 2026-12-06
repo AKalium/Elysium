@@ -8,6 +8,7 @@ public class ApartmentStatsUI : MonoBehaviour
     private GridPlacementSystem grid;
     private GridPlaceable selected;
     internal bool HasSelection => selected != null;
+    internal void ClearSelection() => selected = null;
     private Rect panel;
     private Vector2 scroll;
     [System.NonSerialized] private GUIStyle bodyStyle;
@@ -17,7 +18,7 @@ public class ApartmentStatsUI : MonoBehaviour
     private void UpdatePanelBounds()
     {
         if (selected != null && (selected.IsMayorsOffice ||
-            GridPlacementSystem.TryGetFactoryUpgrade(selected, out _, out _)))
+            GridPlacementSystem.TryGetBuildingUpgrade(selected, out _, out _)))
         {
             Vector3 point = grid.PlacementCamera.WorldToScreenPoint(selected.transform.position);
             float officeWidth = Mathf.Min(300, Screen.width - 24);
@@ -62,7 +63,7 @@ public class ApartmentStatsUI : MonoBehaviour
             if (!new RectInt(item.Anchor, item.Footprint).Contains(grid.HoveredCell)) continue;
             var building = item.Object.GetComponent<GridPlaceable>();
             if (building != null && (building.IsApartment || building.IsMayorsOffice ||
-                (!grid.HasBuildingSelection && GridPlacementSystem.TryGetFactoryUpgrade(building, out _, out _))))
+                (!grid.HasBuildingSelection && GridPlacementSystem.TryGetBuildingUpgrade(building, out _, out _))))
                 selected = building;
             break;
         }
@@ -199,15 +200,19 @@ public class ApartmentStatsUI : MonoBehaviour
     private static int GetParkBonus(GridPlacementSystem grid, GridPlaceable home)
     {
         int bonus = 0;
+        int resortBonus = 0;
         foreach (var item in grid.GetPlacedObjects())
         {
             var building = item.Object.GetComponent<GridPlaceable>();
-            if (IsServiceActive(grid, building) && building.Definition != null &&
-                building.Definition.BuildingId == "park" &&
-                Vector2.Distance(home.transform.position, building.transform.position) <= 8 * grid.CellSize)
-                bonus += 5;
+            string id = building?.Definition?.BuildingId;
+            if (id is not ("park" or "beach_resort")) continue;
+            float radius = id == "park" ? 8 : 10;
+            if (Vector2.Distance(home.transform.position, building.transform.position) > radius * grid.CellSize ||
+                !IsServiceActive(grid, building)) continue;
+            if (id == "park") bonus += 5;
+            else resortBonus += 10;
         }
-        return Mathf.Min(15, bonus);
+        return Mathf.Min(15, bonus) + resortBonus;
     }
 
     private static void SetWhiteText(GUIStyle style)
@@ -226,16 +231,16 @@ public class ApartmentStatsUI : MonoBehaviour
 
     private void OnGUI()
     {
-        if (DisasterSystem.IsCutsceneOpen || TechTreeUI.IsOpen) return;
+        if (DisasterSystem.IsCutsceneOpen || TechTreeUI.IsOpen || CityConsole.IsOpen) return;
         if (selected == null || !selected.isActiveAndEnabled) return;
         if (selected.IsMayorsOffice)
         {
             DrawOfficeUpgrade();
             return;
         }
-        if (GridPlacementSystem.TryGetFactoryUpgrade(selected, out string targetResource, out int upgradeCost))
+        if (GridPlacementSystem.TryGetBuildingUpgrade(selected, out string targetResource, out int upgradeCost))
         {
-            DrawFactoryUpgrade(Resources.Load<BuildingData>(targetResource), upgradeCost);
+            DrawBuildingUpgrade(Resources.Load<BuildingData>(targetResource), upgradeCost);
             return;
         }
         CalculateHappiness(grid, selected, out var covered, out int residents, out int workforce,
@@ -246,9 +251,14 @@ public class ApartmentStatsUI : MonoBehaviour
         var workplaces = GetWorkplaces(grid, selected);
         int parkBonus = GetParkBonus(grid, selected);
         float[] missingPenalties = GetMissingServicePenalties(grid);
-        long dailyRevenue = DailyEconomy.GetCitizenIncome(residents, working, happiness);
+        int extraBasePay = 0;
+        long workplaceRevenue = 0;
         foreach (var workplace in workplaces)
-            dailyRevenue += DailyEconomy.GetWorkplaceRevenue(workplace.Key.Definition, workplace.Value, happiness);
+        {
+            extraBasePay += workplace.Value * DailyEconomy.ExtraBasePayPerWorker(workplace.Key.Definition);
+            workplaceRevenue += DailyEconomy.GetWorkplaceRevenue(workplace.Key.Definition, workplace.Value, happiness);
+        }
+        long dailyRevenue = DailyEconomy.GetCitizenIncome(residents, working, happiness, extraBasePay) + workplaceRevenue;
         UpdatePanelBounds();
         if (bodyStyle == null)
         {
@@ -274,13 +284,15 @@ public class ApartmentStatsUI : MonoBehaviour
         GUI.color = Color.white;
         GUILayout.BeginArea(new Rect(panel.x + 22, panel.y + 18, panel.width - 44, panel.height - 36));
         GUILayout.BeginHorizontal();
-        GUILayout.Label("Apartment population", titleStyle);
-        if (GUILayout.Button("Close", buttonStyle, GUILayout.Width(100), GUILayout.Height(46)))
-            selected = null;
+        GUILayout.Label(selected.Definition.BuildingName + " population", titleStyle);
+        bool closeRequested = GUILayout.Button("Close", buttonStyle, GUILayout.Width(100), GUILayout.Height(46));
         GUILayout.EndHorizontal();
         GUILayout.Space(12);
         scroll = GUILayout.BeginScrollView(scroll);
         GUILayout.Label("Residents: " + residents + " / " + capacity, bodyStyle);
+        DrawApartmentUpgrade(GridPlacementSystem.ApartmentUpgrade.Enlarge);
+        DrawApartmentUpgrade(GridPlacementSystem.ApartmentUpgrade.Green);
+        DrawApartmentUpgrade(GridPlacementSystem.ApartmentUpgrade.Recycling);
         if (selected.IsTemporarilyUnavailable)
             GUILayout.Label("Temporarily unavailable: demolish and rebuild damaged bridges to restore road access. Residents are preserved.", bodyStyle);
         GUILayout.Label("Employed: " + working + " / " + workforce + " workers", bodyStyle);
@@ -294,7 +306,7 @@ public class ApartmentStatsUI : MonoBehaviour
         GUILayout.Label("Average happiness: " + Mathf.Clamp(happiness, 0, 100) + " / 100", titleStyle);
         GUILayout.Space(14);
         GUILayout.Label($"Resident income: ${dailyRevenue:N0}  (+{revenueBonus}% happiness bonus)", bodyStyle);
-        GUILayout.Label("Workers earn $6/day. Standard factories add $7 per worker, filtered and solar factories add $10, natural gas factories add $12, and markets add $3. Other residents earn $1/day.", bodyStyle);
+        GUILayout.Label("Workers earn $6/day, $7 at recycling factories, $8 at hybrid factories, or $10 at biomass factories. Workplace bonuses are $8 at standard factories, $11 at filtered and solar factories, $13 at natural gas factories, $15 at recycling factories, $17 at hybrid factories, $18 at biomass factories, and $4 at markets. Other residents earn $1/day.", bodyStyle);
         GUILayout.Label("Services require every job to be filled before providing benefits. Upkeep still applies while understaffed.", bodyStyle);
         GUILayout.Label("Revenue bonus: +5% at 40 happiness, then +4 percentage points every 10 happiness, capped at +25% at 90.", bodyStyle);
         GUILayout.Space(14);
@@ -308,17 +320,30 @@ public class ApartmentStatsUI : MonoBehaviour
         }
         GUI.color = Color.white;
         GUILayout.Label("Unemployment    -" + unemployment, bodyStyle);
-        GUILayout.Label("Nearby parks    +" + parkBonus + " (up to 3 parks, +5 each)", bodyStyle);
+        GUILayout.Label("Nearby parks and resorts    +" + parkBonus, bodyStyle);
         GUILayout.Label("City pollution    -" + pollution, bodyStyle);
         GUILayout.Space(14);
         GUILayout.Label("Hospitals cover 15 tiles; other services cover 12 tiles. 66% of residents are available to work, rounded up.", bodyStyle);
         GUILayout.EndScrollView();
         GUILayout.EndArea();
+        if (closeRequested) selected = null;
         GUI.color = previousColor;
         GUI.contentColor = previousContentColor;
     }
 
-    private void DrawFactoryUpgrade(BuildingData target, int cost)
+    private void DrawApartmentUpgrade(GridPlacementSystem.ApartmentUpgrade upgrade)
+    {
+        var target = grid.GetApartmentUpgrade(selected, upgrade);
+        if (target == null) return;
+        bool wasEnabled = GUI.enabled;
+        GUI.enabled = wasEnabled && grid.CanUpgradeApartment(selected, target);
+        if (GUILayout.Button($"Upgrade to {target.BuildingName} - ${GridPlacementSystem.ApartmentUpgradeCost:N0}",
+            buttonStyle) && grid.TryUpgradeApartment(selected, upgrade, out var upgraded))
+            selected = upgraded;
+        GUI.enabled = wasEnabled;
+    }
+
+    private void DrawBuildingUpgrade(BuildingData target, int cost)
     {
         UpdatePanelBounds();
         Color oldColor = GUI.color;
@@ -347,15 +372,15 @@ public class ApartmentStatsUI : MonoBehaviour
 
         string status = target == null ? "Upgrade unavailable" :
             !grid.IsBuildingUnlocked(target.BuildingId) ? "Unlock in the Tech Tree first" :
-            !grid.HasRequiredMayorsOffice(target) ? "Requires Mayor's Office Level 2" :
-            !selected.IsOperational ? "Factory unavailable" : "Upgrade to " + target.BuildingName;
+            !grid.HasRequiredMayorsOffice(target) ? $"Requires Mayor's Office Level {GridPlacementSystem.RequiredResearchOfficeLevel(target.BuildingId)}" :
+            !selected.IsOperational ? "Building unavailable" : "Upgrade to " + target.BuildingName;
         GUI.Label(new Rect(panel.x + 8, panel.y + 48, panel.width - 16, 28), status, label);
 
         bool previousEnabled = GUI.enabled;
-        GUI.enabled = previousEnabled && grid.CanUpgradeFactory(selected, target, cost);
+        GUI.enabled = previousEnabled && grid.CanUpgradeBuilding(selected, target, cost);
         if (GUI.Button(new Rect(panel.x + 16, panel.y + 90, panel.width - 32, 42), $"Upgrade - ${cost:N0}", button) &&
-            grid.TryUpgradeFactory(selected, out var upgraded))
-            selected = GridPlacementSystem.TryGetFactoryUpgrade(upgraded, out _, out _) ? upgraded : null;
+            grid.TryUpgradeBuilding(selected, out var upgraded))
+            selected = GridPlacementSystem.TryGetBuildingUpgrade(upgraded, out _, out _) ? upgraded : null;
         GUI.enabled = previousEnabled;
     }
 
@@ -392,13 +417,13 @@ public class ApartmentStatsUI : MonoBehaviour
         {
             var wallet = grid.GetComponent<CurrencySystem>();
             if (wallet == null) wallet = FindAnyObjectByType<CurrencySystem>();
-            bool upgraded = selected.OfficeLevel >= 2;
+            bool maxLevel = selected.OfficeLevel >= GridPlaceable.MaxOfficeLevel;
             GUI.Label(new Rect(panel.x + 8, panel.y + 48, panel.width - 16, 28),
-                upgraded ? "Research buildings in the Tech Tree" : "Enables Level 2 research in the Tech Tree", label);
+                maxLevel ? "Maximum office level reached" : $"Upgrade to Level {selected.OfficeLevel + 1}", label);
             GUI.enabled = oldEnabled && selected.CanUpgradeOffice(wallet);
             GUI.backgroundColor = new Color32(222, 175, 126, 255);
             if (GUI.Button(new Rect(panel.x + 16, panel.y + 90, panel.width - 32, 42),
-                upgraded ? "Level 2" : $"Upgrade - {GridPlaceable.OfficeUpgradePopulation} residents / ${GridPlaceable.OfficeUpgradeCost:N0}", button))
+                maxLevel ? $"Level {selected.OfficeLevel}" : $"Upgrade - {selected.NextOfficeUpgradePopulation} residents / ${selected.NextOfficeUpgradeCost:N0}", button))
                 selected.TryUpgradeOffice(wallet);
         }
         GUI.enabled = oldEnabled;

@@ -79,7 +79,8 @@ public sealed class RoadNetworkVisuals : MonoBehaviour
         if (shownVersion != grid.MapVersion) RefreshIndicators();
         PositionCenterLabel();
         var keyboard = Keyboard.current;
-        bool inspect = keyboard != null && (keyboard.leftShiftKey.isPressed || keyboard.rightShiftKey.isPressed);
+        bool inspect = !grid.IsReclaiming && keyboard != null &&
+            (keyboard.leftShiftKey.isPressed || keyboard.rightShiftKey.isPressed);
         if (!hasFocus || !inspect || !grid.HasMapHover || Time.timeScale == 0f || Mouse.current == null)
         { ClearPreview(); return; }
         if (previewCell != grid.HoveredCell || previewVersion != grid.MapVersion)

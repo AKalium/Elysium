@@ -13,6 +13,7 @@ public class PerlinNoiseMap : MonoBehaviour
     private const int WaterTile = 0;
     private const int GrassTile = 1;
     private const int SandTile = 2;
+    private readonly HashSet<Vector2Int> reclaimedSand = new();
     
     
     private static readonly Vector3 TileGroupOffset = new Vector3(1.95f, 0f, 0.95f);
@@ -54,7 +55,12 @@ public class PerlinNoiseMap : MonoBehaviour
     {
         if (seedInitialized) return;
 
-        Seed = System.BitConverter.ToInt32(System.Guid.NewGuid().ToByteArray(), 0);
+        SetSeed(System.BitConverter.ToInt32(System.Guid.NewGuid().ToByteArray(), 0));
+    }
+
+    private void SetSeed(int seed)
+    {
+        Seed = seed;
         var random = new System.Random(Seed);
         xOffset = (float)(random.NextDouble() * 10000.0);
         yOffset = (float)(random.NextDouble() * 10000.0);
@@ -62,11 +68,63 @@ public class PerlinNoiseMap : MonoBehaviour
     }
     
 
-    public bool IsWaterAt(Vector2 worldPosition)
+    public bool IsWaterAt(Vector2 worldPosition) => HasTerrainAt(worldPosition, WaterTile);
+
+    internal bool IsSandAt(Vector2 worldPosition) => HasTerrainAt(worldPosition, SandTile);
+    internal bool IsLandAt(Vector2 worldPosition) =>
+        HasTerrainAt(worldPosition, GrassTile) || IsSandAt(worldPosition);
+
+    internal bool CanReclaimAt(Vector2 worldPosition) => sand != null && IsWaterAt(worldPosition);
+
+    internal void ReclaimAt(Vector2 worldPosition)
+    {
+        var tile = WorldToTerrainTile(worldPosition);
+        reclaimedSand.Add(tile);
+        if (tileGrid.Count > tile.x) ReplaceTile(tile, SandTile);
+    }
+
+    internal void CaptureTerrain(CitySave save)
+    {
+        save.hasTerrainSeed = true;
+        save.terrainSeed = Seed;
+        save.reclaimedTerrain = new List<Vector2Int>(reclaimedSand);
+    }
+
+    internal void RestoreTerrain(CitySave save)
+    {
+        if (!save.hasTerrainSeed) return;
+        SetSeed(save.terrainSeed);
+        reclaimedSand.Clear();
+        if (save.reclaimedTerrain != null)
+            foreach (var cell in save.reclaimedTerrain)
+                if (IsTerrainCell(cell)) reclaimedSand.Add(cell);
+
+        // Normally the save is restored before terrain Start. Also support an existing render grid.
+        for (int x = 0; x < tileGrid.Count; x++)
+            for (int y = 0; y < tileGrid[x].Count; y++)
+            {
+                int id = GetIdFromPerlin(x, y);
+                if (id != noiseGrid[x][y]) ReplaceTile(new Vector2Int(x, y), id);
+            }
+    }
+
+    private bool HasTerrainAt(Vector2 worldPosition, int terrainId)
     {
         Vector2Int tile = WorldToTerrainTile(worldPosition);
-        return tile.x >= 0 && tile.y >= 0 && tile.x < mapWidth && tile.y < mapHeight &&
-            GetIdFromPerlin(tile.x, tile.y) == WaterTile;
+        return IsTerrainCell(tile) && GetIdFromPerlin(tile.x, tile.y) == terrainId;
+    }
+
+    private bool IsTerrainCell(Vector2Int tile) =>
+        tile.x >= 0 && tile.y >= 0 && tile.x < mapWidth && tile.y < mapHeight;
+
+    private void ReplaceTile(Vector2Int cell, int id)
+    {
+        var previous = tileGrid[cell.x][cell.y];
+        tileGrid[cell.x][cell.y] = CreateTile(id, cell.x, cell.y);
+        noiseGrid[cell.x][cell.y] = id;
+        previous.SetActive(false);
+        if (Application.isPlaying) Destroy(previous);
+        else DestroyImmediate(previous);
     }
 
     private Vector2Int WorldToTerrainTile(Vector2 worldPosition)
@@ -120,7 +178,7 @@ public class PerlinNoiseMap : MonoBehaviour
             {
                 int tileID = GetIdFromPerlin(x, y);
                 noiseGrid[x].Add(tileID);
-                CreateTile(tileID, x, y);       
+                tileGrid[x].Add(CreateTile(tileID, x, y));
             }
         }
 
@@ -169,6 +227,7 @@ public class PerlinNoiseMap : MonoBehaviour
     //grass that touches water becomes sand
     int GetIdFromPerlin(int x, int y)
     {
+        if (reclaimedSand.Contains(new Vector2Int(x, y))) return SandTile;
         int id = GetBaseId(x, y);
         if (id != GrassTile) return id;
 
@@ -197,7 +256,7 @@ public class PerlinNoiseMap : MonoBehaviour
     }
     
     //Instantiates the tiles to add onto the plane
-    void CreateTile(int tileID, int x, int y)
+    GameObject CreateTile(int tileID, int x, int y)
     {
         GameObject tilePrefab = tileset[tileID];
         GameObject tileGp = tileGroups[tileID];
@@ -213,7 +272,7 @@ public class PerlinNoiseMap : MonoBehaviour
         tile.name = string.Format("tileX{0}:Y{1}", x , y);
         tile.transform.localPosition = new Vector3(x , y , 0);
 
-        tileGrid[x].Add(tile);
+        return tile;
     }
 
 

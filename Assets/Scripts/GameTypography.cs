@@ -65,6 +65,7 @@ internal sealed class GameTypography : MonoBehaviour
     {
         foreach (var label in FindObjectsByType<Text>(FindObjectsInactive.Include))
         {
+            if (label.GetComponentInParent<CityConsole>(true)?.ContainsLabel(label) == true) continue;
             if (!originalFonts.TryGetValue(label, out Font original))
                 originalFonts.Add(label, original = label.font);
             Font font = useExpressway ? expressway : original;

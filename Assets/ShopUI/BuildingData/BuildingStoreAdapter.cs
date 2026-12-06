@@ -13,6 +13,7 @@ public class BuildingStoreAdapter : MonoBehaviour
 
     [Header("Placement System")]
     [SerializeField] private GridPlacementSystem placementSystem;
+    internal bool IsReclaiming => placementSystem != null && placementSystem.IsReclaiming;
 
     [Header("Building Mappings")]
     [SerializeField] private BuildingMapping[] mappings;
@@ -51,7 +52,7 @@ public class BuildingStoreAdapter : MonoBehaviour
 
     public bool SelectBuilding(BuildingData building)
     {
-        if (placementSystem == null || !IsBuildingUnlocked(building) || GetPlacementCost(building) < 0)
+        if (placementSystem == null || IsReclaiming || !IsBuildingUnlocked(building) || GetPlacementCost(building) < 0)
         {
             Debug.LogWarning("Missing placement system or building data.");
             return false;

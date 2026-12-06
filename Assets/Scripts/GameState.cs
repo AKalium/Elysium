@@ -11,6 +11,7 @@ public class GameState : MonoBehaviour
     public int ResidentialCount { get; private set; }
     public int Population { get; private set; }
     public int MaxPopulation { get; private set; }
+    internal int UnhousedResidents { get; private set; }
     public event Action<int> PopulationChanged;
     public int Happiness { get; private set; }
     public int Pollution { get; private set; }
@@ -23,11 +24,27 @@ public class GameState : MonoBehaviour
         Time.timeScale = 1;
         currency = FindAnyObjectByType<CurrencySystem>();
     }
-    private void Start() => RefreshPopulation();
+    private void Start()
+    {
+        RefreshPopulation();
+        var grid = FindAnyObjectByType<GridPlacementSystem>();
+        var wallet = grid != null ? grid.GetComponent<CurrencySystem>() : null;
+        if (wallet != null) gameObject.AddComponent<CityConsole>().Initialize(this, wallet, grid);
+    }
     private void Update() => ElapsedSeconds += Time.deltaTime * 4;
 
     // Rebuild from map contents, including pre-placed houses and externally removed buildings.
     internal bool RestoringMap { get; set; }
+
+    internal int AddConsoleResidents(int count)
+    {
+        int added = Math.Min(Math.Max(0, count), int.MaxValue - Population);
+        UnhousedResidents += added;
+        RefreshPopulation();
+        return added;
+    }
+
+    internal void RestoreUnhousedResidents(int count) => UnhousedResidents = Math.Max(0, count);
 
     public void RefreshPopulation()
     {
@@ -46,12 +63,13 @@ public class GameState : MonoBehaviour
             if (placeable.Category == BuildingCategory.MayorsOffice) MayorsOfficePlaced = true;
             BuildingCount++;
             if (building.HousingCapacity <= 0) continue;
+            UnhousedResidents -= placeable.FillVacancies(UnhousedResidents);
             MaxPopulation += building.HousingCapacity;
             ResidentialCount++;
             residents += building.ResidentsProvided;
 
         }
-        Population = residents;
+        Population = (int)Math.Min(int.MaxValue, (long)residents + UnhousedResidents);
         if (previous != Population) PopulationChanged?.Invoke(Population);
     }
     public int CountBuildingsOfType(string buildingTypeId)
