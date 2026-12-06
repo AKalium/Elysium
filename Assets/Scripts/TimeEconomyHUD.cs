@@ -11,6 +11,8 @@ public class TimeEconomyHUD : MonoBehaviour
     [SerializeField] private Button speedButton;
     [SerializeField] private Text speedLabel;
     [SerializeField] private Font techTreeFont;
+    [SerializeField, Tooltip("Assign sprites for Tech Tree tiles. Empty slots show a square placeholder.")]
+    private TechTreeUI.NodeIcons techTreeIcons = new();
     private TechTreeUI techTree;
 
     public string DisplayText => clock == null ? "" :
@@ -26,7 +28,7 @@ public class TimeEconomyHUD : MonoBehaviour
     {
         if (panel == null || techTreeFont == null) return;
         techTree = panel.gameObject.AddComponent<TechTreeUI>();
-        techTree.Initialize(panel, clock);
+        techTree.Initialize(panel, clock, techTreeIcons);
     }
 
     private void OnEnable()
