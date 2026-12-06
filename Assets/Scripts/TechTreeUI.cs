@@ -15,7 +15,25 @@ public sealed class TechTreeUI : MonoBehaviour
     private static TechTreeUI active;
     internal static bool IsOpen => active != null;
 
+    [System.Serializable]
+    internal sealed class NodeIcons
+    {
+        public Sprite factory;
+        public Sprite apartment;
+        public Sprite mayorsOffice;
+        public Sprite basicServices;
+        public Sprite filteredFactory;
+        public Sprite naturalGasFactory;
+        public Sprite greenApartment;
+        public Sprite largerApartment;
+        public Sprite recyclingCenter;
+        public Sprite waterPark;
+        public Sprite stoneBridge;
+        public Sprite officeUpgrade;
+    }
+
     private Font font;
+    private NodeIcons icons;
     private RectTransform launcher;
     private RectTransform overlay;
     private TimeManager clock;
@@ -31,12 +49,13 @@ public sealed class TechTreeUI : MonoBehaviour
     private bool previousPaused;
     private float previousScale;
 
-    internal void Initialize(RectTransform clockPanel, TimeManager cityClock, Button style)
+    internal void Initialize(RectTransform clockPanel, TimeManager cityClock, Button style, NodeIcons nodeIcons)
     {
         var canvas = clockPanel.GetComponentInParent<Canvas>();
         if (canvas == null) return;
         font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
         clock = cityClock;
+        icons = nodeIcons ?? new NodeIcons();
         grid = FindAnyObjectByType<GridPlacementSystem>();
         wallet = grid != null ? grid.GetComponent<CurrencySystem>() : null;
         budget = FindAnyObjectByType<EconomyBudgetUI>();
@@ -81,10 +100,10 @@ public sealed class TechTreeUI : MonoBehaviour
         Column("SERVICES", .86f);
 
         Label(overlay, "LEVEL 1", Green, 20, .035f, .66f, .965f, .71f);
-        Node("Factory", .14f, .58f, true);
-        Node("Apartment", .38f, .58f, true);
-        Node("Mayor's Office", .62f, .58f, true);
-        Node("School, Hospital\nPolice, Fire, Park", .86f, .58f, true);
+        Node("Factory", icons.factory, .14f, .58f, true);
+        Node("Apartment", icons.apartment, .38f, .58f, true);
+        Node("Mayor's Office", icons.mayorsOffice, .62f, .58f, true);
+        Node("School, Hospital\nPolice, Fire, Park", icons.basicServices, .86f, .58f, true);
 
         Box(overlay, Green, .045f, .485f, .955f, .489f);
         var divider = CreateRect("Level 2 Requirements", overlay, .28f, .455f, .72f, .52f);
@@ -97,22 +116,23 @@ public sealed class TechTreeUI : MonoBehaviour
             Box(overlay, Line, x - .001f, .39f, x + .001f, .455f);
         }
 
-        AddUnlockNode("filtered factory", "Filtered Factory", .14f, .35f);
+        AddUnlockNode("filtered factory", "Filtered Factory", icons.filteredFactory, .14f, .35f);
         Box(overlay, Line, .139f, .282f, .141f, .307f);
-        AddUnlockNode("natural gas factory", "Natural Gas Factory", .14f, .24f);
+        AddUnlockNode("natural gas factory", "Natural Gas Factory", icons.naturalGasFactory, .14f, .24f);
         Box(overlay, Line, .33f, .388f, .43f, .391f);
         Box(overlay, Line, .329f, .37f, .331f, .39f);
         Box(overlay, Line, .429f, .37f, .431f, .39f);
-        PlannedHousing("Green\nApartment", .28f);
-        PlannedHousing("Larger\nApartment", .38f);
+        PlannedHousing("Green\nApartment", icons.greenApartment, .28f);
+        PlannedHousing("Larger\nApartment", icons.largerApartment, .38f);
         Label(overlay, "Planned", Muted, 18, .28f, .255f, .48f, .29f);
-        AddUnlockNode("recycling_center", "Recycling Center", .86f, .35f);
-        AddUnlockNode("water_park", "Water Park", .86f, .24f);
-        AddUnlockNode("stone_bridge", "Stone Bridge", .86f, .13f);
+        AddUnlockNode("recycling_center", "Recycling Center", icons.recyclingCenter, .86f, .35f);
+        AddUnlockNode("water_park", "Water Park", icons.waterPark, .86f, .24f);
+        AddUnlockNode("stone_bridge", "Stone Bridge", icons.stoneBridge, .86f, .13f);
 
         var upgrade = CreateRect("Upgrade Mayor's Office", overlay, .52f, .307f, .72f, .393f);
         upgradeButton = MakeButton(upgrade, Available, Upgrade);
-        upgradeLabel = Label(upgrade, "Upgrade Mayor's Office", Ink, 22, .02f, 0, .98f, 1);
+        AddNodeIcon(upgrade, icons.officeUpgrade);
+        upgradeLabel = Label(upgrade, "Upgrade Mayor's Office", Ink, 22, .32f, 0, .98f, 1);
         requirements = Label(overlay, "", Muted, 19, .50f, .215f, .74f, .305f);
         overlay.gameObject.SetActive(false);
     }
@@ -120,22 +140,23 @@ public sealed class TechTreeUI : MonoBehaviour
     private void Column(string title, float x) =>
         Label(overlay, title, Ink, 22, x - .11f, .72f, x + .11f, .79f);
 
-    private void PlannedHousing(string name, float x)
+    private void PlannedHousing(string name, Sprite icon, float x)
     {
         var rect = CreateRect(name, overlay, x, .29f, x + .095f, .372f);
         AddImage(rect, Surface);
-        Label(rect, name, Muted, 20, 0, 0, 1, 1);
+        AddNodeIcon(rect, icon);
+        Label(rect, name, Muted, 20, .32f, 0, .98f, 1);
     }
 
-    private Image Node(string name, float x, float y, bool available)
+    private void Node(string name, Sprite icon, float x, float y, bool available)
     {
         var rect = CreateRect(name, overlay, x - .10f, y - .042f, x + .10f, y + .042f);
-        var image = AddImage(rect, available ? Available : Surface);
-        Label(rect, name, Ink, 22, .02f, 0, .98f, 1);
-        return image;
+        AddImage(rect, available ? Available : Surface);
+        AddNodeIcon(rect, icon);
+        Label(rect, name, Ink, 22, .32f, 0, .98f, 1);
     }
 
-    private void AddUnlockNode(string id, string name, float x, float y)
+    private void AddUnlockNode(string id, string name, Sprite icon, float x, float y)
     {
         var rect = CreateRect(name, overlay, x - .10f, y - .043f, x + .10f, y + .043f);
         var button = MakeButton(rect, Surface, () =>
@@ -143,8 +164,28 @@ public sealed class TechTreeUI : MonoBehaviour
             grid?.TryUnlockBuilding(id);
             RefreshUpgrade();
         });
-        Text label = Label(rect, "", Ink, 20, .02f, 0, .98f, 1);
+        AddNodeIcon(rect, icon);
+        Text label = Label(rect, "", Ink, 20, .32f, 0, .98f, 1);
         unlockNodes.Add((id, name, button, label));
+    }
+
+    private static void AddNodeIcon(RectTransform node, Sprite sprite)
+    {
+        var slot = CreateRect("Icon Slot", node, .04f, .12f, .28f, .88f);
+        var square = CreateRect("Square Icon", slot, 0, 0, 1, 1);
+        var aspect = square.gameObject.AddComponent<AspectRatioFitter>();
+        aspect.aspectMode = AspectRatioFitter.AspectMode.FitInParent;
+        aspect.aspectRatio = 1;
+
+        var image = AddImage(square, sprite != null ? Color.white : Line);
+        image.sprite = sprite;
+        image.preserveAspect = true;
+        if (sprite != null) return;
+
+        // A geometric placeholder stays visible with either game font.
+        Box(square, Green, .20f, .22f, .36f, .48f);
+        Box(square, Green, .42f, .22f, .58f, .62f);
+        Box(square, Green, .64f, .22f, .80f, .77f);
     }
 
     private void Open()
