@@ -28,7 +28,7 @@ public class TimeEconomyHUD : MonoBehaviour
     {
         if (panel == null || techTreeFont == null) return;
         techTree = panel.gameObject.AddComponent<TechTreeUI>();
-        techTree.Initialize(panel, clock, techTreeIcons);
+        techTree.Initialize(panel, clock, speedButton, techTreeIcons);
     }
 
     private void OnEnable()

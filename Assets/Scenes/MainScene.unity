@@ -4581,7 +4581,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 43e66088a681b4062b2e9668f0d46d18, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TutorialUI
-  dawnyPortrait: {fileID: 2800000, guid: b409fdd711114529a32e706de9e809a3, type: 3}
   tutorialPanel: {fileID: 1426745517}
   _Clip: {fileID: 8300000, guid: 27f4d407d8f8ce44db8902c707d4c6c9, type: 3}
 --- !u!1 &905584135
@@ -10994,6 +10993,10 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 0}
     m_Modifications:
+    - target: {fileID: 900000005, guid: bfeafd944ecc21944a97c44d4017f98f, type: 3}
+      propertyPath: m_IsActive
+      value: 1
+      objectReference: {fileID: 0}
     - target: {fileID: 900000008, guid: bfeafd944ecc21944a97c44d4017f98f, type: 3}
       propertyPath: m_Type
       value: 0
@@ -11012,6 +11015,14 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 900000008, guid: bfeafd944ecc21944a97c44d4017f98f, type: 3}
       propertyPath: m_Color.r
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 900000008, guid: bfeafd944ecc21944a97c44d4017f98f, type: 3}
+      propertyPath: m_Enabled
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 900000009, guid: bfeafd944ecc21944a97c44d4017f98f, type: 3}
+      propertyPath: m_Enabled
       value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 2423494133517214749, guid: bfeafd944ecc21944a97c44d4017f98f, type: 3}
@@ -11166,6 +11177,46 @@ PrefabInstance:
       propertyPath: clock
       value: 
       objectReference: {fileID: 2100000002}
+    - target: {fileID: 6949146816671982374, guid: bfeafd944ecc21944a97c44d4017f98f, type: 3}
+      propertyPath: techTreeIcons.factory
+      value: 
+      objectReference: {fileID: 21300000, guid: 9678e71fcddf14f40b545d6ed2c21762, type: 3}
+    - target: {fileID: 6949146816671982374, guid: bfeafd944ecc21944a97c44d4017f98f, type: 3}
+      propertyPath: techTreeIcons.apartment
+      value: 
+      objectReference: {fileID: 7081727814881962400, guid: 10f011596b193414cbc093efd28d52c7, type: 3}
+    - target: {fileID: 6949146816671982374, guid: bfeafd944ecc21944a97c44d4017f98f, type: 3}
+      propertyPath: techTreeIcons.waterPark
+      value: 
+      objectReference: {fileID: 21300000, guid: bc2836308d5a4bc0ade6e0fe82913021, type: 3}
+    - target: {fileID: 6949146816671982374, guid: bfeafd944ecc21944a97c44d4017f98f, type: 3}
+      propertyPath: techTreeIcons.stoneBridge
+      value: 
+      objectReference: {fileID: 21300000, guid: a8b921db62f24542b8de0ea02d52e746, type: 3}
+    - target: {fileID: 6949146816671982374, guid: bfeafd944ecc21944a97c44d4017f98f, type: 3}
+      propertyPath: techTreeIcons.mayorsOffice
+      value: 
+      objectReference: {fileID: -6287339299986118775, guid: f934e25c423a7b247bfba2941eecae22, type: 3}
+    - target: {fileID: 6949146816671982374, guid: bfeafd944ecc21944a97c44d4017f98f, type: 3}
+      propertyPath: techTreeIcons.basicServices
+      value: 
+      objectReference: {fileID: -6941036051569673570, guid: 6c8252218f7beca4dac1650de276ff04, type: 3}
+    - target: {fileID: 6949146816671982374, guid: bfeafd944ecc21944a97c44d4017f98f, type: 3}
+      propertyPath: techTreeIcons.officeUpgrade
+      value: 
+      objectReference: {fileID: 21300000, guid: 98f80163a8bd4feb965374e5c90281a4, type: 3}
+    - target: {fileID: 6949146816671982374, guid: bfeafd944ecc21944a97c44d4017f98f, type: 3}
+      propertyPath: techTreeIcons.filteredFactory
+      value: 
+      objectReference: {fileID: 21300000, guid: eb566dbc5be64f56acfd0a77f3d48dbd, type: 3}
+    - target: {fileID: 6949146816671982374, guid: bfeafd944ecc21944a97c44d4017f98f, type: 3}
+      propertyPath: techTreeIcons.recyclingCenter
+      value: 
+      objectReference: {fileID: 21300000, guid: 80e324fae68d14a00bd73f3bf20fb803, type: 3}
+    - target: {fileID: 6949146816671982374, guid: bfeafd944ecc21944a97c44d4017f98f, type: 3}
+      propertyPath: techTreeIcons.naturalGasFactory
+      value: 
+      objectReference: {fileID: 21300000, guid: a4f366c116dd4c26b3a7d133b9df0b57, type: 3}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []

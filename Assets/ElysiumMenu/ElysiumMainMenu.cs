@@ -94,7 +94,7 @@ public class ElysiumMainMenu : MonoBehaviour
 
         if (mainPanel == null || startButton == null) return;
         loadMenu = new CitySaveMenu(mainPanel.transform.parent, startButton, ShowMainMenu, load: LoadCity);
-        loadButton = CitySaveMenu.AddButton(startButton, mainPanel.transform, "Load Game", -70);
+        loadButton = CitySaveMenu.AddButton(startButton, mainPanel.transform, "load game", -70);
         loadButton.onClick.AddListener(() => ShowLoadMenu());
         if (creditsButton != null)
             ((RectTransform)creditsButton.transform).anchoredPosition = new Vector2(0, -170);
