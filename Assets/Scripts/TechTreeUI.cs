@@ -17,12 +17,6 @@ public sealed class TechTreeUI : MonoBehaviour
 
     private Font font;
     private RectTransform launcher;
-    private RectTransform dayNightButton;
-    private RectTransform fontButton;
-    private RectTransform dawnyButton;
-    private Text dayNightLabel;
-    private Text fontLabel;
-    private Text dawnyLabel;
     private RectTransform overlay;
     private TimeManager clock;
     private GridPlacementSystem grid;
@@ -37,7 +31,7 @@ public sealed class TechTreeUI : MonoBehaviour
     private bool previousPaused;
     private float previousScale;
 
-    internal void Initialize(RectTransform clockPanel, TimeManager cityClock)
+    internal void Initialize(RectTransform clockPanel, TimeManager cityClock, Button style)
     {
         var canvas = clockPanel.GetComponentInParent<Canvas>();
         if (canvas == null) return;
@@ -51,68 +45,20 @@ public sealed class TechTreeUI : MonoBehaviour
         launcher = CreateRect("Tech Tree Button", clockPanel, 0, 1, 0, 1);
         launcher.pivot = Vector2.zero;
         launcher.anchoredPosition = new Vector2(0, 8);
-        launcher.sizeDelta = new Vector2(46, 46);
-        MakeButton(launcher, Available, Open);
-        // Draw a tree icon out of UI rectangles so it renders independently of font glyphs.
-        Box(launcher, Ink, .42f, .59f, .58f, .75f);
-        Box(launcher, Ink, .48f, .43f, .52f, .60f);
-        Box(launcher, Ink, .29f, .42f, .71f, .46f);
-        Box(launcher, Ink, .23f, .24f, .39f, .40f);
-        Box(launcher, Ink, .61f, .24f, .77f, .40f);
-
-        dayNightButton = CreateSettingButton(clockPanel, "Toggle Day/Night", 54, ToggleDayNight);
-        dayNightLabel = Label(dayNightButton, "", Ink, 13, 0, 0, 1, 1);
-        fontButton = CreateSettingButton(clockPanel, "Toggle Game Font", 108, ToggleFont);
-        fontLabel = Label(fontButton, "", Ink, 13, 0, 0, 1, 1);
-        dawnyButton = CreateSettingButton(clockPanel, "Toggle Dawny Notifications", 162, ToggleDawny);
-        dawnyLabel = Label(dawnyButton, "", Ink, 13, 0, 0, 1, 1);
-        RefreshSettings();
+        launcher.sizeDelta = new Vector2(126, 46);
+        var button = MakeButton(launcher, style.image.color, Open);
+        button.image.sprite = style.image.sprite;
+        button.image.type = style.image.type;
+        button.colors = style.colors;
+        var sample = style.GetComponentInChildren<Text>();
+        var label = Label(launcher, "Tech Tree", sample.color, 22, .04f, .02f, .96f, .98f);
+        label.font = Resources.Load<Font>("ElysiumFonts/PixelifySans-VariableFont_wght") ?? font;
 
         BuildTree((RectTransform)canvas.rootCanvas.transform);
     }
 
     internal bool ContainsScreenPoint(Vector2 pointer) =>
-        ContainsPointer(launcher, pointer) || ContainsPointer(dayNightButton, pointer) ||
-        ContainsPointer(fontButton, pointer) || ContainsPointer(dawnyButton, pointer);
-
-    private static bool ContainsPointer(RectTransform rect, Vector2 pointer) =>
-        rect != null && rect.gameObject.activeInHierarchy &&
-        RectTransformUtility.RectangleContainsScreenPoint(rect, pointer);
-
-    private RectTransform CreateSettingButton(RectTransform panel, string name, int offset, UnityEngine.Events.UnityAction action)
-    {
-        var rect = CreateRect(name, panel, 0, 1, 0, 1);
-        rect.pivot = Vector2.zero;
-        rect.anchoredPosition = new Vector2(offset, 8);
-        rect.sizeDelta = new Vector2(46, 46);
-        MakeButton(rect, Available, action);
-        return rect;
-    }
-
-    private void ToggleDayNight()
-    {
-        clock?.ToggleDayNightVisuals();
-        RefreshSettings();
-    }
-
-    private void ToggleFont()
-    {
-        GameTypography.Toggle();
-        RefreshSettings();
-    }
-
-    private void RefreshSettings()
-    {
-        dayNightLabel.text = clock != null && clock.DayNightEnabled ? "CYCLE\nON" : "DAY\nONLY";
-        fontLabel.text = GameTypography.UsesExpressway ? "FONT\nNEW" : "FONT\nCLASSIC";
-        dawnyLabel.text = DisasterSystem.DawnyNotificationsEnabled ? "DAWNY\nON" : "DAWNY\nOFF";
-    }
-
-    private void ToggleDawny()
-    {
-        DisasterSystem.ToggleDawnyNotifications();
-        RefreshSettings();
-    }
+        launcher != null && RectTransformUtility.RectangleContainsScreenPoint(launcher, pointer);
 
     private void BuildTree(RectTransform root)
     {
