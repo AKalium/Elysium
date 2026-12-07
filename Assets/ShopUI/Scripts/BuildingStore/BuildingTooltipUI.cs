@@ -23,7 +23,7 @@ public class BuildingTooltipUI : MonoBehaviour
             : 0;
 
         int pollutionRemoved = pollution != null
-            ? pollution.PollutionRemovalPerDay
+            ? pollution.GetPollutionRemovalForDay()
             : 0;
 
         int netPollution = pollutionGenerated - pollutionRemoved;
@@ -42,7 +42,10 @@ public class BuildingTooltipUI : MonoBehaviour
                 $"Daily upkeep:  <b>${data.DailyUpkeep:#,0.#}</b>\n" +
                 (data.BuildingId == "factory" ? "Begins after 10 days\n\n" : "\n") +
                 $"<color=#8A705A>ENVIRONMENT</color>\n" +
-                $"Pollution:  <b>{pollutionInfo}</b>";
+                $"Pollution:  <b>{pollutionInfo}</b>" +
+                (data.BuildingId == "biomass_factory"
+                    ? "\nSustainably sourced organic waste fuels this plant. Emissions controls limit pollution."
+                    : "");
 
         gameObject.SetActive(true);
     }

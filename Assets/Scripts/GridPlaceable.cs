@@ -15,36 +15,59 @@ public class GridPlaceable : MonoBehaviour
     public int OfficeLevel { get; private set; } = 1;
     public const int OfficeUpgradeCost = 1000;
     public const int OfficeUpgradePopulation = 50;
+    public const int OfficeLevelThreeCost = 3000;
+    public const int OfficeLevelThreePopulation = 150;
+    public const int OfficeLevelFourCost = 10_000;
+    public const int OfficeLevelFourPopulation = 200;
+    public const int MaxOfficeLevel = 4;
     public const int BridgeUpgradeCost = 100;
     internal void UpgradeBridgeDefinition(BuildingData stone) => definition = stone;
 
+    internal int NextOfficeUpgradeCost => OfficeLevel switch
+    {
+        1 => OfficeUpgradeCost,
+        2 => OfficeLevelThreeCost,
+        _ => OfficeLevelFourCost
+    };
+    internal int NextOfficeUpgradePopulation => OfficeLevel switch
+    {
+        1 => OfficeUpgradePopulation,
+        2 => OfficeLevelThreePopulation,
+        _ => OfficeLevelFourPopulation
+    };
+
     public bool CanUpgradeOffice(CurrencySystem wallet) =>
-        IsMayorsOffice && OfficeLevel < 2 && IsOperational &&
-        (GameState.Instance?.Population ?? 0) >= OfficeUpgradePopulation &&
-        wallet != null && wallet.CanAfford(OfficeUpgradeCost);
+        IsMayorsOffice && OfficeLevel < MaxOfficeLevel && IsOperational &&
+        (GameState.Instance?.Population ?? 0) >= NextOfficeUpgradePopulation &&
+        wallet != null && wallet.CanAfford(NextOfficeUpgradeCost);
 
     public bool TryUpgradeOffice(CurrencySystem wallet)
     {
         if (!CanUpgradeOffice(wallet)) return false;
-        var sprite = Resources.Load<Sprite>("MayorsOfficeLevel2");
+        int level = OfficeLevel + 1;
+        var sprite = LoadOfficeSprite(level);
         var renderer = GetComponent<SpriteRenderer>();
-        if (sprite == null || renderer == null || renderer.sprite == null || !wallet.TrySpend(OfficeUpgradeCost)) return false;
-        ApplyOfficeUpgrade(renderer, sprite);
+        if (sprite == null || renderer == null || renderer.sprite == null || !wallet.TrySpend(NextOfficeUpgradeCost)) return false;
+        ApplyOfficeUpgrade(renderer, sprite, level);
         return true;
     }
 
     internal void RestoreOfficeLevel(int level)
     {
-        if (!IsMayorsOffice || OfficeLevel >= 2 || level != 2) return;
+        if (!IsMayorsOffice || level <= OfficeLevel || level > MaxOfficeLevel) return;
         var renderer = GetComponent<SpriteRenderer>();
-        var sprite = Resources.Load<Sprite>("MayorsOfficeLevel2");
+        var sprite = LoadOfficeSprite(level);
         if (renderer != null && renderer.sprite != null && sprite != null)
-            ApplyOfficeUpgrade(renderer, sprite);
+            ApplyOfficeUpgrade(renderer, sprite, level);
     }
 
-    private void ApplyOfficeUpgrade(SpriteRenderer renderer, Sprite sprite)
+    internal static Sprite LoadOfficeSprite(int level) =>
+        Resources.Load<Sprite>($"MayorsOfficeLevel{level}") ??
+        (level == 4 ? Resources.Load<Sprite>("MayorsOfficeLevel3") : null);
+
+    private void ApplyOfficeUpgrade(SpriteRenderer renderer, Sprite sprite, int level)
     {
-        OfficeLevel = 2;
+        OfficeLevel = level;
         Vector3 size = renderer.sprite.bounds.size;
         Vector3 scale = transform.localScale;
         renderer.sprite = sprite;
@@ -85,7 +108,8 @@ public string BuildingTypeId => buildingTypeId;
         IsFoundingApartment = foundingApartment;
     }
 
-    public bool IsApartment => Definition != null && Definition.BuildingId == "apartment";
+    public bool IsApartment => Definition != null &&
+        Definition.BuildingId is "apartment" or "larger_apartment" or "green_apartment" or "green_larger_apartment" or "recycling_apartments";
 
     public bool IsFoundingApartment { get; private set; }
     [SerializeField, Min(1)] private int constructionDay = 1;
@@ -96,8 +120,9 @@ public string BuildingTypeId => buildingTypeId;
     public int BaseHappiness => IsFoundingApartment ? FoundingBaseHappiness(CurrentSimulationDay) : 60;
     public double UpkeepForDay(int day) => Definition == null ? 0 :
         Definition.BuildingId == "factory" && day - constructionDay < 10 ? 0 : Definition.DailyUpkeep;
-    public int HousingCapacity => !IsOperational ? 0 : Definition != null && Definition.BuildingId == "apartment"
-        ? Mathf.Max(10, ResidentsProvided) : ResidentsProvided;
+    public int HousingCapacity => !IsOperational ? 0 : IsApartment
+        ? Mathf.Max(Definition.BuildingId is "larger_apartment" or "green_larger_apartment" or "recycling_apartments" ? 15 : 10, ResidentsProvided)
+        : ResidentsProvided;
 
     public void InitializeFoundingApartment()
     {
@@ -112,6 +137,14 @@ public string BuildingTypeId => buildingTypeId;
         if (!IsOperational || !IsApartment || ResidentsProvided >= HousingCapacity) return false;
         residentsProvided++;
         return true;
+    }
+
+    internal int FillVacancies(int count)
+    {
+        if (!IsApartment || !IsOperational) return 0;
+        int added = Mathf.Min(count, HousingCapacity - ResidentsProvided);
+        residentsProvided += added;
+        return added;
     }
 
     public void RemoveResidents(int count)

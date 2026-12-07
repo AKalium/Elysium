@@ -103,7 +103,7 @@ public sealed class DisasterSystem : MonoBehaviour
 
     private bool AnotherScreenOpen()
     {
-        if (IsCutsceneOpen || clock == null || clock.Paused || Time.timeScale == 0) return true;
+        if (CityConsole.IsOpen || IsCutsceneOpen || clock == null || clock.Paused || Time.timeScale == 0) return true;
         var budget = FindAnyObjectByType<EconomyBudgetUI>();
         return (budget != null && budget.IsReportOpen) || FindAnyObjectByType<IntroDialogue>() != null;
     }

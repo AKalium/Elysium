@@ -26,9 +26,14 @@ public class BuildingPollution : MonoBehaviour
         var building = GetComponent<GridPlaceable>();
         return building?.Definition?.BuildingId switch
         {
+            "apartment" or "larger_apartment" => day <= 30 ? 1 : 2,
+            "green_apartment" or "green_larger_apartment" => 0,
             "factory" => FactoryPollutionForDay(day),
             "filtered factory" => FilteredFactoryPollutionForDay(day),
             "natural gas factory" => NaturalGasFactoryPollutionForDay(day),
+            "recycling factory" => RecyclingFactoryPollutionForDay(day),
+            "hybrid factory" => HybridFactoryPollutionForDay(day),
+            "biomass_factory" => BiomassFactoryPollutionForDay(day),
             _ => PollutionPerDay
         };
     }
@@ -44,14 +49,13 @@ public class BuildingPollution : MonoBehaviour
     public int GetPollutionRemovalForDay()
     {
         var definition = GetComponent<GridPlaceable>()?.Definition;
-        if (definition != null && definition.BuildingId == "recycling_center")
+        int residents = GameState.Instance != null ? GameState.Instance.Population : 0;
+        return definition?.BuildingId switch
         {
-            int residentialCount = GameState.Instance != null
-                ? GameState.Instance.ResidentialCount
-                : 0;
-            return residentialCount / 3;
-        }
-        return Mathf.Max(0, pollutionRemovalPerDay);
+            "recycling_center" => Mathf.Min(15, residents / 5),
+            "resource_recovery_center" => Mathf.Min(24, (residents / 7) * 2),
+            _ => PollutionRemovalPerDay
+        };
     }
 
     public static int FactoryPollutionForDay(int day)
@@ -75,4 +79,13 @@ public class BuildingPollution : MonoBehaviour
         int increases = 1 + (day - FirstNaturalGasIncreaseDay) / NaturalGasIncreaseInterval;
         return Mathf.Min(MaximumNaturalGasPollution, InitialNaturalGasPollution + increases);
     }
+
+    internal static int RecyclingFactoryPollutionForDay(int day) =>
+        day < 31 ? 4 : Mathf.Min(14, 5 + (day - 31) / 4);
+
+    internal static int HybridFactoryPollutionForDay(int day) =>
+        day < 41 ? 3 : Mathf.Min(13, 4 + (day - 41) / 5);
+
+    internal static int BiomassFactoryPollutionForDay(int day) =>
+        day <= 50 ? 2 : Mathf.Min(12, 3 + (day - 51) / 6);
 }

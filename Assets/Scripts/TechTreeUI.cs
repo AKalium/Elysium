@@ -30,12 +30,28 @@ public sealed class TechTreeUI : MonoBehaviour
         public Sprite waterPark;
         public Sprite stoneBridge;
         public Sprite officeUpgrade;
+        public Sprite officeLevelThree;
+        public Sprite recyclingFactory;
+        public Sprite hybridFactory;
+        public Sprite recyclingApartments;
+        public Sprite beachResort;
+        public Sprite resourceRecoveryCenter;
+        public Sprite officeLevelFour;
+        public Sprite biomassFactory;
+        public Sprite circularApartments;
+        public Sprite landReclamation;
     }
 
     private Font font;
     private NodeIcons icons;
     private RectTransform launcher;
+    private Button reclamationButton;
+    private Text reclamationStatus;
+    private Color reclamationButtonColor;
     private RectTransform overlay;
+    private RectTransform treeContent;
+    private ScrollRect treeScroll;
+    private const float TileHalfHeight = .043f;
     private TimeManager clock;
     private GridPlacementSystem grid;
     private CurrencySystem wallet;
@@ -44,6 +60,10 @@ public sealed class TechTreeUI : MonoBehaviour
     private Text requirements;
     private Text upgradeLabel;
     private Button upgradeButton;
+    private Button levelThreeButton;
+    private Text levelThreeLabel;
+    private Button levelFourButton;
+    private Text levelFourLabel;
     private readonly List<(string Id, string Name, Button Button, Text Label)> unlockNodes = new();
     private GridPlaceable office;
     private bool previousPaused;
@@ -73,11 +93,38 @@ public sealed class TechTreeUI : MonoBehaviour
         var label = Label(launcher, "Tech Tree", sample.color, 22, .04f, .02f, .96f, .98f);
         label.font = Resources.Load<Font>("ElysiumFonts/PixelifySans-VariableFont_wght") ?? font;
 
+        var reclamation = CreateRect("Land Reclamation Button", clockPanel, 0, 1, 0, 1);
+        reclamation.pivot = Vector2.zero;
+        reclamation.anchoredPosition = new Vector2(134, 8);
+        reclamation.sizeDelta = new Vector2(46, 46);
+        reclamationButton = MakeButton(reclamation, style.image.color, () => grid?.ToggleReclamationMode());
+        reclamationButtonColor = style.image.color;
+        Box(reclamation, new Color32(47, 103, 131, 255), .16f, .16f, .84f, .84f);
+        var sand = new Color32(235, 200, 127, 255);
+        Box(reclamation, sand, .16f, .16f, .62f, .37f);
+        Box(reclamation, sand, .16f, .37f, .45f, .58f);
+        Box(reclamation, Ink, .62f, .57f, .69f, .78f);
+        Box(reclamation, Ink, .55f, .64f, .76f, .71f);
+        reclamation.gameObject.SetActive(false);
+
+        var status = CreateRect("Land Reclamation Status", clockPanel, 0, 1, 0, 1);
+        status.pivot = Vector2.zero;
+        status.anchoredPosition = new Vector2(134, 60);
+        status.sizeDelta = new Vector2(330, 56);
+        AddImage(status, Surface);
+        reclamationStatus = Label(status, "", Ink, 18, .03f, 0, .97f, 1);
+        reclamationStatus.font = label.font;
+        status.gameObject.SetActive(false);
+
         BuildTree((RectTransform)canvas.rootCanvas.transform);
     }
 
     internal bool ContainsScreenPoint(Vector2 pointer) =>
-        launcher != null && RectTransformUtility.RectangleContainsScreenPoint(launcher, pointer);
+        (launcher != null && RectTransformUtility.RectangleContainsScreenPoint(launcher, pointer)) ||
+        (reclamationButton != null && reclamationButton.gameObject.activeInHierarchy &&
+         RectTransformUtility.RectangleContainsScreenPoint((RectTransform)reclamationButton.transform, pointer)) ||
+        (reclamationStatus != null && reclamationStatus.gameObject.activeInHierarchy &&
+         RectTransformUtility.RectangleContainsScreenPoint((RectTransform)reclamationStatus.transform.parent, pointer));
 
     private void BuildTree(RectTransform root)
     {
@@ -93,72 +140,134 @@ public sealed class TechTreeUI : MonoBehaviour
         MakeButton(close, Surface, Close);
         Label(close, "X", Ink, 26, 0, 0, 1, 1);
 
-        Box(overlay, Line, .04f, .79f, .96f, .794f);
+        var viewport = CreateRect("Tech Tree Viewport", overlay, .025f, .035f, .96f, .85f);
+        viewport.gameObject.AddComponent<Image>().color = Color.clear;
+        viewport.gameObject.AddComponent<RectMask2D>();
+        var scrollContent = CreateRect("Scrollable Tech Tree", viewport, 0, -.66f, 1, 1);
+        scrollContent.pivot = new Vector2(.5f, 1);
+        treeContent = CreateRect("Tech Tree Content", scrollContent, 0, .235f, 1, 1);
+        treeScroll = viewport.gameObject.AddComponent<ScrollRect>();
+        treeScroll.viewport = viewport;
+        treeScroll.content = scrollContent;
+        treeScroll.horizontal = false;
+        treeScroll.movementType = ScrollRect.MovementType.Clamped;
+        treeScroll.scrollSensitivity = 35;
+
+        var track = CreateRect("Tech Tree Scrollbar", overlay, .965f, .035f, .984f, .85f);
+        AddImage(track, Surface).raycastTarget = true;
+        var slideArea = CreateRect("Sliding Area", track, .18f, 0, .82f, 1);
+        var handle = CreateRect("Handle", slideArea, 0, 0, 1, 1);
+        var scrollbar = track.gameObject.AddComponent<Scrollbar>();
+        scrollbar.handleRect = handle;
+        scrollbar.targetGraphic = AddImage(handle, Line);
+        scrollbar.direction = Scrollbar.Direction.BottomToTop;
+        treeScroll.verticalScrollbar = scrollbar;
+
         Column("INDUSTRY", .14f);
         Column("HOUSING", .38f);
         Column("CITY HALL", .62f);
         Column("SERVICES", .86f);
+        Box(treeContent, Line, .045f, .90f, .955f, .904f);
 
-        Label(overlay, "LEVEL 1", Green, 20, .035f, .66f, .965f, .71f);
-        Node("Factory", icons.factory, .14f, .58f, true);
-        Node("Apartment", icons.apartment, .38f, .58f, true);
-        Node("Mayor's Office", icons.mayorsOffice, .62f, .58f, true);
-        Node("School, Hospital\nPolice, Fire, Park", icons.basicServices, .86f, .58f, true);
+        Label(treeContent, "LEVEL 1", Green, 20, .035f, .838f, .965f, .887f);
+        Node("Factory", icons.factory, .14f, .78f, true);
+        Node("Apartment", icons.apartment, .38f, .78f, true);
+        Node("Mayor's Office", icons.mayorsOffice, .62f, .78f, true);
+        Node("School, Hospital\nPolice, Fire, Park", icons.basicServices, .86f, .78f, true);
 
-        Box(overlay, Green, .045f, .485f, .955f, .489f);
-        var divider = CreateRect("Level 2 Requirements", overlay, .28f, .455f, .72f, .52f);
-        AddImage(divider, Available);
-        Label(divider, $"LEVEL 2   /   {GridPlaceable.OfficeUpgradePopulation} POPULATION   /   ${GridPlaceable.OfficeUpgradeCost:N0}",
-            Ink, 24, 0, 0, 1, 1);
+        AddTierDivider($"LEVEL 2   /   {GridPlaceable.OfficeUpgradePopulation} POPULATION   /   ${GridPlaceable.OfficeUpgradeCost:N0}", .655f);
         foreach (float x in new[] { .14f, .38f, .62f, .86f })
         {
-            Box(overlay, Line, x - .001f, .489f, x + .001f, .535f);
-            Box(overlay, Line, x - .001f, .39f, x + .001f, .455f);
+            Box(treeContent, Line, x - .001f, .681f, x + .001f, .737f);
+            Box(treeContent, Line, x - .001f, x == .38f ? .605f : .583f, x + .001f, .629f);
         }
 
-        AddUnlockNode("filtered factory", "Filtered Factory", icons.filteredFactory, .14f, .35f);
-        Box(overlay, Line, .139f, .282f, .141f, .307f);
-        AddUnlockNode("natural gas factory", "Natural Gas Factory", icons.naturalGasFactory, .14f, .24f);
-        Box(overlay, Line, .33f, .388f, .43f, .391f);
-        Box(overlay, Line, .329f, .37f, .331f, .39f);
-        Box(overlay, Line, .429f, .37f, .431f, .39f);
-        PlannedHousing("Green\nApartment", icons.greenApartment, .28f);
-        PlannedHousing("Larger\nApartment", icons.largerApartment, .38f);
-        Label(overlay, "Planned", Muted, 18, .28f, .255f, .48f, .29f);
-        AddUnlockNode("recycling_center", "Recycling Center", icons.recyclingCenter, .86f, .35f);
-        AddUnlockNode("water_park", "Water Park", icons.waterPark, .86f, .24f);
-        AddUnlockNode("stone_bridge", "Stone Bridge", icons.stoneBridge, .86f, .13f);
+        AddUnlockNode("filtered factory", "Filtered Factory", icons.filteredFactory, .14f, .54f);
+        Box(treeContent, Line, .139f, .473f, .141f, .497f);
+        AddUnlockNode("natural gas factory", "Natural Gas Factory", icons.naturalGasFactory, .14f, .43f);
+        Box(treeContent, Line, .33f, .604f, .43f, .607f);
+        Box(treeContent, Line, .329f, .583f, .331f, .605f);
+        Box(treeContent, Line, .429f, .583f, .431f, .605f);
+        AddUnlockNode("green_apartment", "Green Apartment",
+            icons.greenApartment ?? Resources.Load<BuildingData>("GreenApartment")?.BuildingIcon, .33f, .54f, .0475f);
+        AddUnlockNode("larger_apartment", "Enlarged Apartment",
+            icons.largerApartment ?? Resources.Load<BuildingData>("LargerApartment")?.BuildingIcon, .43f, .54f, .0475f);
+        AddUnlockNode("recycling_center", "Recycling Center", icons.recyclingCenter, .86f, .54f);
+        AddUnlockNode("water_park", "Water Park", icons.waterPark, .86f, .43f);
+        AddUnlockNode("stone_bridge", "Stone Bridge", icons.stoneBridge, .86f, .32f);
 
-        var upgrade = CreateRect("Upgrade Mayor's Office", overlay, .52f, .307f, .72f, .393f);
-        upgradeButton = MakeButton(upgrade, Available, Upgrade);
+        var upgrade = CreateTile("Upgrade Mayor's Office", .62f, .54f);
+        upgradeButton = MakeButton(upgrade, Available, () => Upgrade(2));
         AddNodeIcon(upgrade, icons.officeUpgrade);
         upgradeLabel = Label(upgrade, "Upgrade Mayor's Office", Ink, 22, .32f, 0, .98f, 1);
-        requirements = Label(overlay, "", Muted, 19, .50f, .215f, .74f, .305f);
+
+        Box(treeContent, Line, .139f, .148f, .141f, .387f);
+        Box(treeContent, Line, .329f, .403f, .331f, .497f);
+        Box(treeContent, Line, .429f, .403f, .431f, .497f);
+        Box(treeContent, Line, .33f, .402f, .43f, .405f);
+        Box(treeContent, Line, .379f, .148f, .381f, .404f);
+        Box(treeContent, Line, .619f, .49f, .621f, .497f);
+        Box(treeContent, Line, .619f, .148f, .621f, .405f);
+        requirements = Label(treeContent, "", Muted, 19, .50f, .405f, .74f, .49f);
+
+        AddTierDivider($"LEVEL 3   /   {GridPlaceable.OfficeLevelThreePopulation} POPULATION   /   ${GridPlaceable.OfficeLevelThreeCost:N0}", .215f);
+        AddUnlockNode("recycling factory", "Recycling Factory",
+            icons.recyclingFactory ?? Resources.Load<BuildingData>("RecyclingFactory")?.BuildingIcon, .14f, .105f);
+        Box(treeContent, Line, .139f, .038f, .141f, .062f);
+        AddUnlockNode("hybrid factory", "Hybrid Factory",
+            icons.hybridFactory ?? Resources.Load<BuildingData>("HybridFactory")?.BuildingIcon, .14f, -.005f);
+        AddUnlockNode("recycling_apartments", "Recycling Apartments",
+            icons.recyclingApartments ?? Resources.Load<BuildingData>("RecyclingApartments")?.BuildingIcon, .38f, .105f);
+        AddUnlockNode("beach_resort", "Beach Resort",
+            icons.beachResort ?? Resources.Load<BuildingData>("BeachResort")?.BuildingIcon, .86f, .105f);
+        AddUnlockNode("resource_recovery_center", "Resource Recovery Center",
+            icons.resourceRecoveryCenter ?? Resources.Load<BuildingData>("ResourceRecoveryCenter")?.BuildingIcon, .86f, -.005f);
+        var levelThreeUpgrade = CreateTile("Upgrade Mayor's Office to Level 3", .62f, .105f);
+        levelThreeButton = MakeButton(levelThreeUpgrade, Available, () => Upgrade(3));
+        AddNodeIcon(levelThreeUpgrade, icons.officeLevelThree ?? Resources.Load<Sprite>("MayorsOfficeLevel3"));
+        levelThreeLabel = Label(levelThreeUpgrade, "Upgrade to Level 3", Ink, 22, .32f, 0, .98f, 1);
+
+        Box(treeContent, Line, .139f, -.197f, .141f, -.048f);
+        Box(treeContent, Line, .379f, -.197f, .381f, .062f);
+        Box(treeContent, Line, .619f, -.197f, .621f, .062f);
+        Box(treeContent, Line, .859f, -.197f, .861f, -.048f);
+        AddTierDivider($"LEVEL 4   /   {GridPlaceable.OfficeLevelFourPopulation} POPULATION   /   ${GridPlaceable.OfficeLevelFourCost:N0}", -.13f);
+        AddUnlockNode("biomass_factory", "Biomass Factory",
+            icons.biomassFactory ?? Resources.Load<BuildingData>("BiomassFactory")?.BuildingIcon, .14f, -.24f);
+        AddUnlockNode("circular_apartments", "Circular Apartments", icons.circularApartments, .38f, -.24f);
+        AddUnlockNode("land_reclamation", "Land Reclamation", icons.landReclamation, .86f, -.24f);
+        var levelFourUpgrade = CreateTile("Upgrade Mayor's Office to Level 4", .62f, -.24f);
+        levelFourButton = MakeButton(levelFourUpgrade, Available, () => Upgrade(4));
+        AddNodeIcon(levelFourUpgrade, icons.officeLevelFour ?? GridPlaceable.LoadOfficeSprite(4));
+        levelFourLabel = Label(levelFourUpgrade, "Upgrade to Level 4", Ink, 22, .32f, 0, .98f, 1);
         overlay.gameObject.SetActive(false);
     }
 
-    private void Column(string title, float x) =>
-        Label(overlay, title, Ink, 22, x - .11f, .72f, x + .11f, .79f);
-
-    private void PlannedHousing(string name, Sprite icon, float x)
+    private void AddTierDivider(string title, float y)
     {
-        var rect = CreateRect(name, overlay, x, .29f, x + .095f, .372f);
-        AddImage(rect, Surface);
-        AddNodeIcon(rect, icon);
-        Label(rect, name, Muted, 20, .32f, 0, .98f, 1);
+        Box(treeContent, Green, .045f, y - .002f, .955f, y + .002f);
+        var divider = CreateRect(title, treeContent, .28f, y - .026f, .72f, y + .026f);
+        AddImage(divider, Available);
+        Label(divider, title, Ink, 24, 0, 0, 1, 1);
     }
+
+    private void Column(string title, float x) =>
+        Label(treeContent, title, Ink, 22, x - .11f, .907f, x + .11f, .981f);
+
+    private RectTransform CreateTile(string name, float x, float y, float halfWidth = .10f) =>
+        CreateRect(name, treeContent, x - halfWidth, y - TileHalfHeight, x + halfWidth, y + TileHalfHeight);
 
     private void Node(string name, Sprite icon, float x, float y, bool available)
     {
-        var rect = CreateRect(name, overlay, x - .10f, y - .042f, x + .10f, y + .042f);
+        var rect = CreateTile(name, x, y);
         AddImage(rect, available ? Available : Surface);
         AddNodeIcon(rect, icon);
         Label(rect, name, Ink, 22, .32f, 0, .98f, 1);
     }
 
-    private void AddUnlockNode(string id, string name, Sprite icon, float x, float y)
+    private void AddUnlockNode(string id, string name, Sprite icon, float x, float y, float halfWidth = .10f)
     {
-        var rect = CreateRect(name, overlay, x - .10f, y - .043f, x + .10f, y + .043f);
+        var rect = CreateTile(name, x, y, halfWidth);
         var button = MakeButton(rect, Surface, () =>
         {
             grid?.TryUnlockBuilding(id);
@@ -213,11 +322,13 @@ public sealed class TechTreeUI : MonoBehaviour
         RefreshUpgrade();
         EventSystem.current?.SetSelectedGameObject(null);
         overlay.gameObject.SetActive(true);
+        Canvas.ForceUpdateCanvases();
+        treeScroll.verticalNormalizedPosition = 1;
     }
 
-    private void Upgrade()
+    private void Upgrade(int level)
     {
-        if (office != null) office.TryUpgradeOffice(wallet);
+        if (office != null && office.OfficeLevel == level - 1) office.TryUpgradeOffice(wallet);
         RefreshUpgrade();
     }
 
@@ -225,32 +336,60 @@ public sealed class TechTreeUI : MonoBehaviour
     {
         bool upgraded = office != null && office.OfficeLevel >= 2;
         upgradeLabel.text = upgraded ? "Mayor's Office Level 2" : "Upgrade Mayor's Office";
-        upgradeButton.interactable = office != null && office.CanUpgradeOffice(wallet);
-        bool canResearch = grid != null && grid.HasOperationalOffice(2);
-        bool canAfford = wallet != null && wallet.CanAfford(GridPlacementSystem.TechUnlockCost);
+        upgradeButton.interactable = office != null && office.OfficeLevel == 1 && office.CanUpgradeOffice(wallet);
+        bool levelThreeReached = office != null && office.OfficeLevel >= 3;
+        levelThreeLabel.text = levelThreeReached ? "Mayor's Office Level 3" :
+            upgraded ? "Upgrade to Level 3" : "Requires Level 2";
+        levelThreeButton.interactable = upgraded && !levelThreeReached && office.CanUpgradeOffice(wallet);
+        bool levelFourReached = office != null && office.OfficeLevel >= 4;
+        levelFourLabel.text = levelFourReached ? "Mayor's Office Level 4" :
+            levelThreeReached ? "Upgrade to Level 4" : "Requires Level 3";
+        levelFourButton.interactable = levelThreeReached && !levelFourReached && office.CanUpgradeOffice(wallet);
+        int researchOfficeLevel = grid == null ? 0 : grid.HasOperationalOffice(4) ? 4 :
+            grid.HasOperationalOffice(3) ? 3 : grid.HasOperationalOffice(2) ? 2 : 0;
         foreach (var node in unlockNodes)
         {
+            int officeLevel = GridPlacementSystem.RequiredResearchOfficeLevel(node.Id);
+            int cost = GridPlacementSystem.ResearchCost(node.Id);
+            bool hasOffice = researchOfficeLevel >= officeLevel;
             bool unlocked = grid != null && grid.IsBuildingUnlocked(node.Id);
             bool meetsPrerequisite = grid != null && grid.MeetsTechPrerequisite(node.Id);
-            bool canBuy = canResearch && canAfford && meetsPrerequisite;
+            bool canBuy = hasOffice && wallet != null && wallet.CanAfford(cost) && meetsPrerequisite;
             node.Button.targetGraphic.color = unlocked || canBuy ? Available : Surface;
             node.Button.interactable = canBuy && !unlocked;
-            string status = unlocked ? "Unlocked" : !meetsPrerequisite ? "Requires Filtered Factory" :
-                canResearch ? $"Unlock • ${GridPlacementSystem.TechUnlockCost:N0}" : "Requires Level 2";
+            string status = unlocked ? "Unlocked" : !hasOffice ? $"Requires Level {officeLevel}" :
+                !meetsPrerequisite ? node.Id switch
+                {
+                    "recycling factory" => "Requires Natural Gas Factory",
+                    "hybrid factory" => "Requires Recycling Factory",
+                    "recycling_apartments" => "Requires Green and Enlarged Apartments",
+                    "resource_recovery_center" => "Requires Recycling Center",
+                    _ => "Requires Filtered Factory"
+                } :
+                $"Unlock • ${cost:N0}";
             node.Label.text = node.Name + "\n" + status;
         }
 
         int population = GameState.Instance?.Population ?? 0;
-        requirements.text = upgraded ? (canResearch
-                ? $"Research funds: ${wallet?.Balance ?? 0:N0}" : "Mayor's Office unavailable") :
-            office == null ? "Build a Mayor's Office" :
+        requirements.text = office == null ? "Build a Mayor's Office" :
             !office.IsOperational ? "Mayor's Office unavailable" :
-            $"{population}/{GridPlaceable.OfficeUpgradePopulation} population  /  ${wallet?.Balance ?? 0:N0}";
+            levelFourReached ? $"Research funds: ${wallet?.Balance ?? 0:N0}" :
+            $"{population}/{office.NextOfficeUpgradePopulation} population  /  ${wallet?.Balance ?? 0:N0}";
     }
 
     private void LateUpdate()
     {
         if (active == this && Keyboard.current?.escapeKey.wasPressedThisFrame == true) Close();
+        if (reclamationButton == null || grid == null) return;
+        reclamationButton.gameObject.SetActive(grid.IsBuildingUnlocked("land_reclamation"));
+        reclamationButton.image.color = grid.IsReclaiming ? Green : reclamationButtonColor;
+        reclamationStatus.transform.parent.gameObject.SetActive(grid.IsReclaiming);
+        if (grid.IsReclaiming)
+        {
+            string details = grid.ReclamationError ?? "Select an adjacent sea tile";
+            reclamationStatus.text = $"${GridPlacementSystem.ReclamationTileCost:N0} per tile · " +
+                $"{grid.ReclamationTilesRemaining}/{GridPlacementSystem.DailyReclamationLimit} left today\n{details}";
+        }
     }
 
     private void Close()

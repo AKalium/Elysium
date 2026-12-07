@@ -47,7 +47,7 @@ public class playerCam : MonoBehaviour
     {
         var mouse = Mouse.current;
         if (DisasterSystem.IsCutsceneOpen || CityPauseMenu.BlocksGameplayInput ||
-            grid == null || mouse == null || grid.HasBuildingSelection ||
+            grid == null || mouse == null || grid.HasBuildingSelection || grid.IsReclaiming ||
             !grid.HasMapHover || !mouse.leftButton.isPressed)
         {
             dragging = false;

@@ -21,7 +21,14 @@ internal sealed class CitySave
     public int freeRoadsUsed;
     public int foundingApartmentsUsed;
     public List<Placement> placements;
+    public int unhousedResidents;
     public List<string> unlockedBuildings;
+    public bool hasTerrainSeed;
+    public int terrainSeed;
+    public Vector2Int startingRoadCell;
+    public List<Vector2Int> reclaimedTerrain;
+    public int reclamationDay;
+    public int reclaimedTilesToday;
     public Vector3 cameraPosition;
     public float cameraZoom;
     public int totalPollution;

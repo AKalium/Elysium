@@ -56,21 +56,22 @@ public class DailyEconomy : MonoBehaviour
             upkeeps[data] = buildingUpkeep + building.UpkeepForDay(clock.SimulationDay);
             int happiness = 0;
             int employed = 0;
-            if (data.BuildingId == "apartment" && grid != null &&
+            if (building.IsApartment && grid != null &&
                 grid.gameObject.scene == building.gameObject.scene)
                 ApartmentStatsUI.CalculateHappiness(grid, building, out _, out _,
                     out _, out employed, out _, out _, out happiness);
-            incomes.TryGetValue(data, out long income);
-            incomes[data] = income + (building.IsApartment
-                ? GetCitizenIncome(building.ResidentsProvided, employed, happiness) : 0);
+            if (!incomes.ContainsKey(data)) incomes.Add(data, 0);
             if (building.IsApartment)
             {
+                int extraBasePay = 0;
                 foreach (var workplace in ApartmentStatsUI.GetWorkplaces(grid, building))
                 {
                     var employer = workplace.Key.Definition;
+                    extraBasePay += workplace.Value * ExtraBasePayPerWorker(employer);
                     incomes.TryGetValue(employer, out long employerIncome);
                     incomes[employer] = employerIncome + GetWorkplaceRevenue(employer, workplace.Value, happiness);
                 }
+                incomes[data] += GetCitizenIncome(building.ResidentsProvided, employed, happiness, extraBasePay);
             }
         }
         var lines = new List<BudgetReport.Line>();
@@ -111,10 +112,21 @@ public class DailyEconomy : MonoBehaviour
             case "solar factory":
             case "filtered factory": return 11;
             case "natural gas factory": return 13;
+            case "recycling factory": return 15;
+            case "hybrid factory": return 17;
+            case "biomass_factory": return 18;
             case "market": return 4;
             default: return 0;
         }
     }
+
+    internal static int ExtraBasePayPerWorker(BuildingData employer) => employer?.BuildingId switch
+    {
+        "recycling factory" => 1,
+        "hybrid factory" => 2,
+        "biomass_factory" => 4,
+        _ => 0
+    };
 
     public static long GetWorkplaceRevenue(BuildingData employer, int workers, int happiness)
     {

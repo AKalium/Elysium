@@ -5,7 +5,7 @@ using UnityEngine;
 [DefaultExecutionOrder(-200)]
 public sealed class CurrencySystem : MonoBehaviour
 {
-    public const int StartingBalance = 10_000;
+    public const int StartingBalance = 2_000;
     [SerializeField, Range(0f, 1f)] private float demolitionRefundRate = 0.5f;
 
     public int Balance { get; private set; }
