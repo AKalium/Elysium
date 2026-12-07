@@ -40,7 +40,11 @@ public sealed class CityPauseMenu : MonoBehaviour
 
         var save = CitySaveSlots.PendingLoad;
         CitySaveSlots.PendingLoad = null;
-        if (save == null) return;
+        if (save == null)
+        {
+            tutorial.BeginFounding(clock, grid);
+            return;
+        }
 
         try
         {
@@ -50,7 +54,8 @@ public sealed class CityPauseMenu : MonoBehaviour
             disasters?.RestoreSchedule(save);
             grid.PlacementCamera.transform.position = save.cameraPosition;
             grid.PlacementCamera.orthographicSize = save.cameraZoom;
-            tutorial.CloseTutorial();
+            tutorial.SkipTutorial();
+            if (save.foundingPaused) tutorial.BeginFounding(clock, grid);
         }
         catch (Exception exception)
         {
@@ -133,6 +138,7 @@ public sealed class CityPauseMenu : MonoBehaviour
             minuteOfDay = clock.MinuteOfDay,
             clockSpeed = clock.Speed,
             keyboardPaused = clock.KeyboardPaused,
+            foundingPaused = clock.FoundingPaused,
             cameraPosition = camera.transform.position,
             cameraZoom = camera.orthographicSize,
             totalPollution = pollution != null ? pollution.TotalPollution : 0,

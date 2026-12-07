@@ -104,6 +104,7 @@ private int ghostPrefabIndex = -1;
             ? ToCityCoordinates(cells[0]) : ToCityCoordinates(WorldToCell(building.transform.position));
     }
 
+    private bool cityFounded;
     private Vector2Int? startingRoadCell;
     public Vector2Int CentralRoadCell => startingRoadCell ?? new Vector2Int(gridWidth / 2, gridHeight / 2);
 
@@ -416,6 +417,7 @@ private int ghostPrefabIndex = -1;
         }
 
         RegisterPlacement(placedObject, cell, footprint, cost);
+        if (definition?.BuildingId == "city_hall") cityFounded = true;
         if (prefab.name == "road" && freeRoadsUsed < 10) freeRoadsUsed++;
         var placedBuilding = placedObject.GetComponent<GridPlaceable>();
         placedBuilding?.InitializeConstructionDay(FindAnyObjectByType<TimeManager>()?.Day ?? 1);
@@ -474,6 +476,7 @@ private int ghostPrefabIndex = -1;
         save.reclamationDay = reclamationDay;
         save.reclaimedTilesToday = reclaimedTilesToday;
         save.balance = currency.ExactBalance;
+        save.cityFounded = cityFounded;
         save.unhousedResidents = GameState.Instance?.UnhousedResidents ?? 0;
         save.unlockedBuildings = new List<string>(unlockedBuildings);
         save.freeRoadsUsed = freeRoadsUsed;
@@ -584,6 +587,8 @@ private int ghostPrefabIndex = -1;
         PreviousEmployment = save.previousEmployment;
         PreviousOccupancy = save.previousOccupancy;
         PreviousPollution = save.previousPollution;
+        cityFounded = save.cityFounded || save.placements.Exists(entry =>
+            !prefabs[entry.buildingId].GetComponent<GridPlaceable>().IsRoad);
         unlockedBuildings.Clear();
         if (save.unlockedBuildings != null)
             unlockedBuildings.UnionWith(save.unlockedBuildings.FindAll(RequiresTechUnlock));
@@ -1029,6 +1034,8 @@ private int ghostPrefabIndex = -1;
     }
     public bool HasRequiredMayorsOffice(BuildingData definition)
     {
+        if (!cityFounded && definition != null && definition.BuildingId != "city_hall" &&
+            definition.BuildingId != "road") return false;
         if (definition == null || definition.BuildingId == "city_hall" ||
             definition.BuildingId == "road" || definition.BuildingId == "park" ||
             (definition.Category != BuildingData.BuildingCategory.Services && !RequiresTechUnlock(definition.BuildingId))) return true;
@@ -1050,7 +1057,7 @@ private int ghostPrefabIndex = -1;
     public static string OfficeRequirementMessage(BuildingData definition) =>
         definition != null && RequiresTechUnlock(definition.BuildingId)
             ? $"Upgrade the Mayor's Office to level {RequiredResearchOfficeLevel(definition.BuildingId)} to build {definition.BuildingName}."
-            : "Build a Mayor's Office before constructing service buildings.";
+            : "Place the free Mayor's Office next to a connected road first.";
 
     internal static int RequiredResearchOfficeLevel(string id) => IsTierFourProject(id) ? 4 :
         id is "recycling factory" or "hybrid factory" or "recycling_apartments" or "beach_resort" or

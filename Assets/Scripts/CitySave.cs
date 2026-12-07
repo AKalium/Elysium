@@ -17,10 +17,12 @@ internal sealed class CitySave
     public double minuteOfDay;
     public float clockSpeed;
     public bool keyboardPaused;
+    public bool foundingPaused;
     public double balance;
     public int freeRoadsUsed;
     public int foundingApartmentsUsed;
     public List<Placement> placements;
+    public bool cityFounded;
     public int unhousedResidents;
     public List<string> unlockedBuildings;
     public bool hasTerrainSeed;

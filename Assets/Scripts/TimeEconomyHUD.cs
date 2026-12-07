@@ -57,7 +57,7 @@ public class TimeEconomyHUD : MonoBehaviour
     {
         if (timeLabel != null) timeLabel.text = DisplayText;
         if (speedLabel != null) speedLabel.text = clock == null ? "1×" : $"{clock.Speed:0}×";
-        if (speedButton != null) speedButton.interactable = clock != null;
+        if (speedButton != null) speedButton.interactable = clock != null && !clock.FoundingPaused;
     }
 
     public bool ContainsScreenPoint(Vector2 position) => isActiveAndEnabled && panel != null &&
