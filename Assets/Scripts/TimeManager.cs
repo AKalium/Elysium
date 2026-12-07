@@ -30,6 +30,20 @@ public class TimeManager : MonoBehaviour
     public bool Paused { get; set; }
     public float Speed => speed;
     internal double MinuteOfDay => minuteOfDay;
+    internal bool FoundingPaused { get; private set; }
+
+    internal void BeginFoundingPause()
+    {
+        if (!keyboardPaused) ToggleKeyboardPause();
+        FoundingPaused = true;
+    }
+
+    internal void FinishFoundingPause()
+    {
+        FoundingPaused = false;
+        if (keyboardPaused) ToggleKeyboardPause();
+    }
+
     internal bool KeyboardPaused => keyboardPaused;
 
     internal void RestoreClock(CitySave save)
@@ -43,6 +57,7 @@ public class TimeManager : MonoBehaviour
 
     public void CycleSpeed()
     {
+        if (FoundingPaused) return;
         speed = speed < 2f ? 2f : speed < 4f ? 4f : speed < 8f ? 8f : 1f;
     }
     public event Action<int> Midnight;
@@ -98,6 +113,7 @@ public class TimeManager : MonoBehaviour
 
     private void ToggleKeyboardPause()
     {
+        if (FoundingPaused) return;
         if (keyboardPaused)
         {
             FindAnyObjectByType<GridPlacementSystem>()?.EndPauseRefunds();
@@ -121,7 +137,7 @@ public class TimeManager : MonoBehaviour
     // Public for simulation/testing; scaled delta time also respects Unity's pause.
     public void AdvanceTime(double elapsedSeconds)
     {
-        if (Paused || elapsedSeconds <= 0 || double.IsNaN(elapsedSeconds) ||
+        if (FoundingPaused || Paused || elapsedSeconds <= 0 || double.IsNaN(elapsedSeconds) ||
             double.IsInfinity(elapsedSeconds)) return;
         double minutes = elapsedSeconds * 1440d / Math.Max(1d, secondsPerDay) * Math.Max(0d, speed);
         while (minutes >= 1440d - minuteOfDay)
