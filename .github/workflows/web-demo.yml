@@ -1,0 +1,77 @@
+name: Publish Elysium web demo
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: elysium-web-demo
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: true
+          persist-credentials: false
+      - uses: game-ci/unity-builder@v4
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          targetPlatform: WebGL
+          versioning: None
+          buildMethod: ElysiumDemoBuild.BuildWebDemo
+      - name: Verify files referenced by the Unity player
+        working-directory: Builds/WebGL-Demo
+        run: |
+          python3 - <<'PY'
+          import pathlib, re
+          html = pathlib.Path("index.html").read_text()
+          for suffix in ("loader.js", "framework.js", "wasm", "data"):
+              match = re.search(r'["\x27]/?([^/"\x27]+\.' + re.escape(suffix) + r'(?:\.unityweb)?)["\x27]', html)
+              if not match:
+                  raise SystemExit(f"Missing or unsupported {suffix} reference in index.html")
+              asset = pathlib.Path("Build", match[1])
+              if not asset.is_file() or not asset.stat().st_size:
+                  raise SystemExit(f"Missing or empty {asset}")
+              if asset.stat().st_size >= 100 * 1024 * 1024:
+                  raise SystemExit(f"{asset} exceeds the GitHub file size limit")
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: web-demo
+          path: Builds/WebGL-Demo
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: web-demo
+          path: public
+      - name: Check that main still points to this revision
+        id: revision
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          current=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)
+          if [[ "$current" == "$GITHUB_SHA" ]]; then
+            echo "current=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: peaceiris/actions-gh-pages@v4
+        if: steps.revision.outputs.current == 'true'
+        with:
+          deploy_key: ${{ secrets.DEMO_DEPLOY_KEY }}
+          external_repository: kelsxcx/elysium_sprint3_demo
+          publish_branch: gh-pages
+          publish_dir: public
