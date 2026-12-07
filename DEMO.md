@@ -10,7 +10,7 @@ cloning or pulling to download the actual font and image files.
 
 Choose **Elysium > Build Web Demo**. This uses the **Web - Desktop - Development**
 profile and writes to `Builds/WebGL-Demo`. The build command checks the three
-enabled scenes, missing scripts, placeable graphics, and clock/economy behavior.
+enabled scenes, missing scripts, placeable graphics, shop mappings, and clock/economy components.
 
 ## Run locally
 
@@ -23,12 +23,28 @@ Python installation is required. Alternatively, serve the entire
 `Builds/WebGL-Demo` folder using a local web server. Opening index.html directly
 from File Explorer will not work reliably with WebGL.
 
-## Demo scope
+## Automatic publishing
 
-Use the on-screen tutorial for placement and demolition controls. The top-center clock shows the day and time. Prices and balance are shown in the building store. Progress lasts for the current session.
+The workflow runs on pushes to main in AKalium/Elysium. It also accepts a
+manual run from Actions on main. It builds the exact commit, checks the
+WebGL files referenced by index.html, and uploads the web-demo artifact.
+The publish job skips outdated revisions and writes only to the dedicated
+gh-pages branch of kelsxcx/elysium_sprint3_demo. Keep that branch for
+generated output. The demo repository's main branch retains the previous build.
 
-The shop is connected to apartment, road, Mayor's Office, and market placement. Publishing the build to a public website is a separate step.
+One-time setup
 
-A free road starts in the map's center. Connect roads to it before placing
-buildings. Disconnected road islands cannot support buildings; severing the
-last route to the center automatically demolishes buildings that lose access.
+1. In the source repository, add GameCI Actions secrets UNITY_LICENSE,
+   UNITY_EMAIL, and UNITY_PASSWORD. See https://game.ci/docs/github/activation/.
+2. Generate a dedicated SSH key pair. Add the public key as a write-enabled
+   deploy key on kelsxcx/elysium_sprint3_demo. Add the private key as the
+   DEMO_DEPLOY_KEY Actions secret on AKalium/Elysium.
+3. Merge the workflow into main. Check Actions for a successful build and
+   publish. If setup finishes later, rerun the workflow on main.
+4. In the demo repository, set Settings → Pages → Deploy from a branch to
+   gh-pages and / (root). Check https://kelsxcx.github.io/elysium_sprint3_demo/
+   by starting a new game. To roll back, reselect the previous Pages source.
+
+The WebGL profile should use disabled compression or decompression fallback.
+The standalone TimeEconomyVerification scenario assumes historical balance
+values and is separate from the deployment checks.

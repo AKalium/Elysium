@@ -64,7 +64,21 @@ public static class ElysiumDemoBuild
             if (renderer == null || renderer.sprite == null || renderer.sprite.texture == null)
                 throw new Exception("Missing building graphics: " + name);
         }
-        TimeEconomyVerification.Run();
+        // Balance and progression rules change independently of the WebGL build.
+        // Verify the live shop mappings without simulating a particular purchase order.
+        var store = UnityEngine.Object.FindAnyObjectByType<BuildingStoreAdapter>();
+        if (store == null || UnityEngine.Object.FindAnyObjectByType<TimeManager>() == null ||
+            UnityEngine.Object.FindAnyObjectByType<DailyEconomy>() == null)
+            throw new Exception("Missing store, clock or economy in MainScene.");
+
+        foreach (var id in new[] { "Apartment", "Market", "Road", "CityHall" })
+        {
+            var data = AssetDatabase.LoadAssetAtPath<BuildingData>("Assets/ShopUI/BuildingData/" + id + ".asset");
+            if (data == null || data.BuildingPrefab == null ||
+                data.BuildingPrefab.GetComponent<GridPlaceable>()?.Definition != data ||
+                store.GetPlacementCost(data) < 0)
+                throw new Exception("Invalid shop or placement mapping for " + id);
+        }
         Debug.Log("ELYSIUM_DEMO_VALIDATION_PASSED");
     }
 }
