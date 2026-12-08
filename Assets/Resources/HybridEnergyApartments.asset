@@ -1,0 +1,22 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e8a743a2fdbb141d0aaf9c5a4dfc7ea6, type: 3}
+  m_Name: HybridEnergyApartments
+  m_EditorClassIdentifier: Assembly-CSharp::BuildingData
+  buildingId: hybrid_energy_apartments
+  buildingName: Hybrid Energy Apartments
+  price: 500
+  dailyIncome: 0
+  dailyUpkeep: 8
+  category: 0
+  buildingIcon: {fileID: 7081727814881962400, guid: a255ec024e8345c284e331076b7e7a63, type: 3}
+  buildingPrefab: {fileID: 3349293597268598346, guid: ec7ba3a73975436ebac34d2b5df1250f, type: 3}

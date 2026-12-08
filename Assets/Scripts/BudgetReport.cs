@@ -10,16 +10,18 @@ public sealed class BudgetReport
         public int Count { get; }
         public long Income { get; }
         public double Upkeep { get; }
-        public double Net => Income - Upkeep;
-        public Line(string name, int count, long income, double upkeep)
-        { Name = name; Count = count; Income = income; Upkeep = upkeep; }
+        public double ProfitAdjustment { get; }
+        public double Net => Income - Upkeep + ProfitAdjustment;
+        public Line(string name, int count, long income, double upkeep, double profitAdjustment = 0)
+        { Name = name; Count = count; Income = income; Upkeep = upkeep; ProfitAdjustment = profitAdjustment; }
     }
 
     public string PopulationSummary { get; }
     public int Day { get; }
     public long Income { get; }
     public double Upkeep { get; }
-    public double Net => Income - Upkeep;
+    public double ProfitAdjustment { get; }
+    public double Net => Income - Upkeep + ProfitAdjustment;
     public double OpeningBalance { get; }
     public double ClosingBalance { get; }
     public IReadOnlyList<Line> Lines { get; }
@@ -32,7 +34,12 @@ public sealed class BudgetReport
         ClosingBalance = closingBalance;
         var copy = new List<Line>(lines);
         Lines = copy.AsReadOnly();
-        foreach (var line in copy) { Income += line.Income; Upkeep += line.Upkeep; }
+        foreach (var line in copy)
+        {
+            Income += line.Income;
+            Upkeep += line.Upkeep;
+            ProfitAdjustment += line.ProfitAdjustment;
+        }
     }
 
     public static long ClampBalance(long balance, double net) =>

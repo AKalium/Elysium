@@ -45,6 +45,13 @@ public sealed class TechTreeUI : MonoBehaviour
     private Font font;
     private NodeIcons icons;
     private RectTransform launcher;
+    private RectTransform effectsLauncher;
+    private RectTransform effectsPanel;
+    private Text effectsLabel;
+    private Text effectsBody;
+    private ScrollRect effectsScroll;
+    private DisasterSystem disasters;
+    private float nextEffectsRefresh;
     private Button reclamationButton;
     private Text reclamationStatus;
     private Color reclamationButtonColor;
@@ -80,6 +87,7 @@ public sealed class TechTreeUI : MonoBehaviour
         wallet = grid != null ? grid.GetComponent<CurrencySystem>() : null;
         budget = FindAnyObjectByType<EconomyBudgetUI>();
         tutorial = FindAnyObjectByType<TutorialUI>();
+        disasters = FindAnyObjectByType<DisasterSystem>();
 
         launcher = CreateRect("Tech Tree Button", clockPanel, 0, 1, 0, 1);
         launcher.pivot = Vector2.zero;
@@ -116,15 +124,83 @@ public sealed class TechTreeUI : MonoBehaviour
         reclamationStatus.font = label.font;
         status.gameObject.SetActive(false);
 
+        BuildCityEffects(clockPanel, style, sample.color);
         BuildTree((RectTransform)canvas.rootCanvas.transform);
     }
 
     internal bool ContainsScreenPoint(Vector2 pointer) =>
         (launcher != null && RectTransformUtility.RectangleContainsScreenPoint(launcher, pointer)) ||
+        (effectsLauncher != null && RectTransformUtility.RectangleContainsScreenPoint(effectsLauncher, pointer)) ||
+        (effectsPanel != null && effectsPanel.gameObject.activeInHierarchy &&
+         RectTransformUtility.RectangleContainsScreenPoint(effectsPanel, pointer)) ||
         (reclamationButton != null && reclamationButton.gameObject.activeInHierarchy &&
          RectTransformUtility.RectangleContainsScreenPoint((RectTransform)reclamationButton.transform, pointer)) ||
         (reclamationStatus != null && reclamationStatus.gameObject.activeInHierarchy &&
          RectTransformUtility.RectangleContainsScreenPoint((RectTransform)reclamationStatus.transform.parent, pointer));
+
+    private void BuildCityEffects(RectTransform clockPanel, Button style, Color textColor)
+    {
+        effectsLauncher = CreateRect("City Effects Button", clockPanel, 0, 1, 0, 1);
+        effectsLauncher.pivot = Vector2.zero;
+        effectsLauncher.anchoredPosition = new Vector2(0, 60);
+        effectsLauncher.sizeDelta = new Vector2(126, 46);
+        var button = MakeButton(effectsLauncher, style.image.color, ToggleCityEffects);
+        button.image.sprite = style.image.sprite;
+        button.image.type = style.image.type;
+        button.colors = style.colors;
+        effectsLabel = Label(effectsLauncher, "City Effects", textColor, 20, .04f, .02f, .96f, .98f);
+
+        effectsPanel = CreateRect("City Effects", clockPanel, 0, 1, 0, 1);
+        effectsPanel.pivot = Vector2.zero;
+        effectsPanel.anchoredPosition = new Vector2(0, 112);
+        effectsPanel.sizeDelta = new Vector2(420, 250);
+        AddImage(effectsPanel, Surface);
+        var viewport = CreateRect("Effects Viewport", effectsPanel, .04f, .05f, .96f, .95f);
+        AddImage(viewport, Color.clear).raycastTarget = true;
+        viewport.gameObject.AddComponent<RectMask2D>();
+
+        var body = CreateRect("Effects Text", viewport, 0, 1, 1, 1);
+        body.pivot = new Vector2(.5f, 1);
+        effectsBody = body.gameObject.AddComponent<Text>();
+        effectsBody.font = font;
+        effectsBody.fontSize = 18;
+        effectsBody.color = Ink;
+        effectsBody.alignment = TextAnchor.UpperLeft;
+        effectsBody.verticalOverflow = VerticalWrapMode.Overflow;
+        effectsBody.raycastTarget = false;
+
+        effectsScroll = effectsPanel.gameObject.AddComponent<ScrollRect>();
+        effectsScroll.viewport = viewport;
+        effectsScroll.content = body;
+        effectsScroll.horizontal = false;
+        effectsScroll.movementType = ScrollRect.MovementType.Clamped;
+        effectsScroll.scrollSensitivity = 28;
+        effectsPanel.gameObject.SetActive(false);
+    }
+
+    private bool CityEffectsBlocked => CityPauseMenu.BlocksGameplayInput || DisasterSystem.IsCutsceneOpen ||
+        (budget != null && budget.IsReportOpen) || (tutorial != null && tutorial.IsOpen);
+
+    private void ToggleCityEffects()
+    {
+        if (CityEffectsBlocked) return;
+        bool show = !effectsPanel.gameObject.activeSelf;
+        effectsPanel.gameObject.SetActive(show);
+        if (!show) return;
+        RefreshCityEffects();
+        effectsScroll.verticalNormalizedPosition = 1;
+    }
+
+    private void RefreshCityEffects()
+    {
+        bool recurring = false;
+        string description = disasters != null ? disasters.DescribeCityEffects(out recurring)
+            : "No active citywide effects or recurring events.";
+        effectsLabel.text = recurring ? "City Effects !" : "City Effects";
+        if (!effectsPanel.gameObject.activeSelf) return;
+        effectsBody.text = description;
+        effectsBody.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, effectsBody.preferredHeight);
+    }
 
     private void BuildTree(RectTransform root)
     {
@@ -143,9 +219,9 @@ public sealed class TechTreeUI : MonoBehaviour
         var viewport = CreateRect("Tech Tree Viewport", overlay, .025f, .035f, .96f, .85f);
         viewport.gameObject.AddComponent<Image>().color = Color.clear;
         viewport.gameObject.AddComponent<RectMask2D>();
-        var scrollContent = CreateRect("Scrollable Tech Tree", viewport, 0, -.66f, 1, 1);
+        var scrollContent = CreateRect("Scrollable Tech Tree", viewport, 0, -.81f, 1, 1);
         scrollContent.pivot = new Vector2(.5f, 1);
-        treeContent = CreateRect("Tech Tree Content", scrollContent, 0, .235f, 1, 1);
+        treeContent = CreateRect("Tech Tree Content", scrollContent, 0, .30f, 1, 1);
         treeScroll = viewport.gameObject.AddComponent<ScrollRect>();
         treeScroll.viewport = viewport;
         treeScroll.content = scrollContent;
@@ -234,8 +310,10 @@ public sealed class TechTreeUI : MonoBehaviour
         AddTierDivider($"LEVEL 4   /   {GridPlaceable.OfficeLevelFourPopulation} POPULATION   /   ${GridPlaceable.OfficeLevelFourCost:N0}", -.13f);
         AddUnlockNode("biomass_factory", "Biomass Factory",
             icons.biomassFactory ?? Resources.Load<BuildingData>("BiomassFactory")?.BuildingIcon, .14f, -.24f);
-        AddUnlockNode("circular_apartments", "Circular Apartments", icons.circularApartments, .38f, -.24f);
+        AddUnlockNode("hybrid_energy_apartments", "Hybrid Energy Apartments",
+            Resources.Load<BuildingData>("HybridEnergyApartments")?.BuildingIcon, .38f, -.24f);
         AddUnlockNode("land_reclamation", "Land Reclamation", icons.landReclamation, .86f, -.24f);
+        AddUnlockNode("supermarket", "Supermarket", Resources.Load<BuildingData>("Supermarket")?.BuildingIcon, .86f, -.35f);
         var levelFourUpgrade = CreateTile("Upgrade Mayor's Office to Level 4", .62f, -.24f);
         levelFourButton = MakeButton(levelFourUpgrade, Available, () => Upgrade(4));
         AddNodeIcon(levelFourUpgrade, icons.officeLevelFour ?? GridPlaceable.LoadOfficeSprite(4));
@@ -363,6 +441,7 @@ public sealed class TechTreeUI : MonoBehaviour
                     "recycling factory" => "Requires Natural Gas Factory",
                     "hybrid factory" => "Requires Recycling Factory",
                     "recycling_apartments" => "Requires Green and Enlarged Apartments",
+                    "hybrid_energy_apartments" => "Requires Recycling Apartments",
                     "resource_recovery_center" => "Requires Recycling Center",
                     _ => "Requires Filtered Factory"
                 } :
@@ -380,6 +459,17 @@ public sealed class TechTreeUI : MonoBehaviour
     private void LateUpdate()
     {
         if (active == this && Keyboard.current?.escapeKey.wasPressedThisFrame == true) Close();
+        if (effectsPanel != null)
+        {
+            if (effectsPanel.gameObject.activeSelf &&
+                (CityEffectsBlocked || Keyboard.current?.escapeKey.wasPressedThisFrame == true))
+                effectsPanel.gameObject.SetActive(false);
+            if (Time.unscaledTime >= nextEffectsRefresh)
+            {
+                nextEffectsRefresh = Time.unscaledTime + .5f;
+                RefreshCityEffects();
+            }
+        }
         if (reclamationButton == null || grid == null) return;
         reclamationButton.gameObject.SetActive(grid.IsBuildingUnlocked("land_reclamation"));
         reclamationButton.image.color = grid.IsReclaiming ? Green : reclamationButtonColor;
@@ -402,7 +492,11 @@ public sealed class TechTreeUI : MonoBehaviour
         EventSystem.current?.SetSelectedGameObject(null);
     }
 
-    private void OnDisable() => Close();
+    private void OnDisable()
+    {
+        Close();
+        if (effectsPanel != null) effectsPanel.gameObject.SetActive(false);
+    }
 
     private void OnDestroy()
     {

@@ -14,6 +14,7 @@ public class SpriteChanger : MonoBehaviour
 
     public void ChangeSprite(int spriteNum)
     {
+        if (TryGetComponent<DisasterDamage>(out var damage) && damage.IsRuinedFactory) return;
         SpriteRenderer spriteRenderer = GetComponent<SpriteRenderer>();
         if (spriteRenderer == null)
         {

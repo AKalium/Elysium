@@ -90,6 +90,8 @@ public sealed class EconomyBudgetUI : MonoBehaviour
         text.AppendLine("<b>NEXT DAILY SETTLEMENT</b>");
         text.AppendLine($"Income                 {Money(forecast.Income)}");
         text.AppendLine($"Upkeep                -{Money(forecast.Upkeep)}");
+        if (forecast.ProfitAdjustment != 0)
+            text.AppendLine($"Machinery             {SignedMoney(forecast.ProfitAdjustment)}");
         text.AppendLine($"<b>Net                         {SignedMoney(forecast.Net)}</b>");
         text.AppendLine($"Balance now           {Money(economy.ExactBalance)}");
         text.AppendLine($"<b>Projected balance    {Money(forecast.ClosingBalance)}</b>");
@@ -141,6 +143,8 @@ public sealed class EconomyBudgetUI : MonoBehaviour
         text.AppendLine($"<size=28><b>{(report.Net >= 0 ? "Net earned" : "Net loss")}  {SignedMoney(report.Net)}</b></size>");
         text.AppendLine($"Income earned   {Money(report.Income)}");
         text.AppendLine($"Upkeep paid       {Money(report.Upkeep)}");
+        if (report.ProfitAdjustment != 0)
+            text.AppendLine($"Machinery          {SignedMoney(report.ProfitAdjustment)}");
         text.AppendLine($"Balance             {Money(report.OpeningBalance)} → {Money(report.ClosingBalance)}");
         if (!string.IsNullOrEmpty(report.PopulationSummary))
         {
@@ -153,6 +157,8 @@ public sealed class EconomyBudgetUI : MonoBehaviour
         {
             text.AppendLine($"\n<b>{line.Name} × {line.Count}</b>   {SignedMoney(line.Net)} net");
             text.AppendLine($"Income {Money(line.Income)}    Upkeep {Money(line.Upkeep)}");
+            if (line.ProfitAdjustment != 0)
+                text.AppendLine($"Machinery {SignedMoney(line.ProfitAdjustment)}");
         }
         text.AppendLine("\n<size=14>Settled at midnight for the buildings active at that time.\nGame paused. Select Continue to return to the city.</size>");
         reportText.text = text.ToString();

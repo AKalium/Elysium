@@ -61,6 +61,8 @@ public class TimeManager : MonoBehaviour
         speed = speed < 2f ? 2f : speed < 4f ? 4f : speed < 8f ? 8f : 1f;
     }
     public event Action<int> Midnight;
+    internal event Action DayEnding;
+    internal event Action<int> DayStarted;
     public string DisplayTime => $"{(Hour % 12 == 0 ? 12 : Hour % 12)}:{Minute:00} {(Hour < 12 ? "AM" : "PM")}";
 
     private void Awake()
@@ -144,6 +146,7 @@ public class TimeManager : MonoBehaviour
         {
             minutes -= 1440d - minuteOfDay;
             minuteOfDay = 0;
+            DayEnding?.Invoke();
             var grid = FindAnyObjectByType<GridPlacementSystem>();
             if (grid != null && grid.gameObject.scene == gameObject.scene) grid.CapturePreviousDayStats();
             Day++;
@@ -157,6 +160,7 @@ public class TimeManager : MonoBehaviour
                     populationSummary = grid.UpdateDailyPopulation(Day - 1, economy?.LastNet ?? 0);
             }
             finally { settlingDay = false; }
+            DayStarted?.Invoke(Day);
             economy?.CompleteDayReport(populationSummary);
             // A daily report may pause during the event. Stop at midnight even
             // when a long frame would otherwise advance through several days.

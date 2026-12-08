@@ -143,6 +143,16 @@ public sealed class CityPauseMenu : MonoBehaviour
             cameraZoom = camera.orthographicSize,
             totalPollution = pollution != null ? pollution.TotalPollution : 0,
             lastDailyPollution = pollution != null ? pollution.LastDailyPollution : 0,
+            sustainabilityCleanDays = pollution?.SustainabilityCleanDays ?? 0,
+            sustainabilityThresholdExceeded = pollution?.SustainabilityThresholdExceeded ?? false,
+            sustainabilityGrantAvailable = pollution?.SustainabilityGrantAvailable ?? false,
+            waterCheckupThroughDay = pollution?.WaterCheckupThroughDay ?? 0,
+            acidRainLime = pollution?.AcidRainLime ?? false,
+            acidRainRepeat = pollution?.AcidRainRepeat ?? false,
+            acidRainHaltDay = pollution?.AcidRainHaltDay ?? 0,
+            acidRainIgnoredDay = pollution?.AcidRainIgnoredDay ?? 0,
+            waterHappinessWithHospital = pollution != null ? pollution.WaterHappinessWithHospital : 0,
+            waterHappinessWithoutHospital = pollution != null ? pollution.WaterHappinessWithoutHospital : 0,
             lastDisasterDay = -1000
         };
         grid.CaptureMap(save);

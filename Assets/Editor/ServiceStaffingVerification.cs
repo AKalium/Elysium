@@ -41,12 +41,12 @@ public static class ServiceStaffingVerification
     [MenuItem("Elysium/Verify Service Grace and Fire Protection")]
     public static void VerifyGraceAndFire()
     {
-        Check(!DisasterSystem.MeetsNaturalDisasterThreshold(DisasterKind.Flood, 7, 1000) &&
-            !DisasterSystem.MeetsNaturalDisasterThreshold(DisasterKind.Fire, 7, 1000), "No disasters before day 8");
-        Check(!DisasterSystem.MeetsNaturalDisasterThreshold(DisasterKind.Flood, 8, 99) &&
-            DisasterSystem.MeetsNaturalDisasterThreshold(DisasterKind.Flood, 8, 100), "Flood starts at 100 on day 8");
-        Check(!DisasterSystem.MeetsNaturalDisasterThreshold(DisasterKind.Fire, 8, 149) &&
-            DisasterSystem.MeetsNaturalDisasterThreshold(DisasterKind.Fire, 8, 150), "Fire starts at 150 on day 8");
+        Check(!DisasterSystem.MeetsNaturalDisasterThreshold(DisasterKind.Flood, 15, 1000) &&
+            !DisasterSystem.MeetsNaturalDisasterThreshold(DisasterKind.Fire, 15, 1000), "No disasters before day 16");
+        Check(!DisasterSystem.MeetsNaturalDisasterThreshold(DisasterKind.Flood, 16, 99) &&
+            DisasterSystem.MeetsNaturalDisasterThreshold(DisasterKind.Flood, 16, 100), "Flood starts at 100 on day 16");
+        Check(!DisasterSystem.MeetsNaturalDisasterThreshold(DisasterKind.Fire, 16, 149) &&
+            DisasterSystem.MeetsNaturalDisasterThreshold(DisasterKind.Fire, 16, 150), "Fire starts at 150 on day 16");
         Check(ApartmentStatsUI.MissingServicePenalty(5, 1) == 2.5f, "Day 1 half penalty");
         Check(ApartmentStatsUI.MissingServicePenalty(7, 50) == 3.5f, "Day 50 half penalty");
         Check(ApartmentStatsUI.MissingServicePenalty(5, 51) == 5 &&

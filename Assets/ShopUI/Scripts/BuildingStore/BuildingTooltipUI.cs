@@ -45,7 +45,11 @@ public class BuildingTooltipUI : MonoBehaviour
                 $"Pollution:  <b>{pollutionInfo}</b>" +
                 (data.BuildingId == "biomass_factory"
                     ? "\nSustainably sourced organic waste fuels this plant. Emissions controls limit pollution."
-                    : "");
+                    : data.BuildingId == "supermarket"
+                        ? $"\nRevenue: ${DailyEconomy.WorkplaceBonusPerWorker(data)}/worker/day before happiness bonuses.\nFully staffed: +8 happiness for homes within 8 tiles, once per home."
+                        : data.BuildingId == "hybrid_energy_apartments"
+                            ? $"\n+{DailyEconomy.HybridEnergyRevenueBonus}% resident revenue for apartments within {DailyEconomy.HybridEnergyRadius} tiles, once per apartment."
+                            : "");
 
         gameObject.SetActive(true);
     }

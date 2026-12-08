@@ -5,12 +5,14 @@ then Dawny tells you what happened and how many buildings were damaged. Press
 Continue to go back to the city. The fade takes 2 seconds each way, and the game
 returns to whatever speed you were using before.
 
-Dawny also explains the new city rules on days 3, 6, 8, 15, and 51.
+Dawny also explains the new city rules on days 3, 6, 13, 16, and 51.
 
 ## How to test it
 
 - Open MainScene, press Play, and place some buildings.
-- From day 8 onward, check that K and L cannot force disasters.
+- On day 8 or later, press **K for a fire** or **L for a flood**. These keys
+  skip the pollution requirements and cooldown for testing.
+- Enter **tri wfa** in the console to immediately start a water system failure in an occupied apartment, including during the grace period.
 - Make sure the game is unpaused and any daily report or dialogue is closed.
 - If the text is still appearing, the first Continue finishes the text and the
   next one closes the dialogue.
@@ -19,14 +21,15 @@ Dawny also explains the new city rules on days 3, 6, 8, 15, and 51.
 
 ## When disasters happen
 
-From day 8 onward, the game checks once per day after you close the daily report.
+From day 16 onward, the game checks once per day after you close the daily report.
 
 - At 100 total pollution or higher, there is a 10% chance of a flood.
 - At 150 total pollution or higher, there is also a 10% chance of a fire.
 - If both get picked, the game randomly chooses one. You won't get both on the
   same day.
-- After a disaster, the next 3 days are skipped. If one happens on day 8, the
-  next possible day is day 12.
+- After a disaster, the next 3 days are skipped. If one happens on day 16, the
+  next possible day is day 20. Triggering one with a key also starts this
+  cooldown, but you can keep using the keys to test.
 
 ## What happens to buildings
 
