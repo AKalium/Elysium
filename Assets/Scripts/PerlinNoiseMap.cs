@@ -162,6 +162,9 @@ public class PerlinNoiseMap : MonoBehaviour
             GameObject tileGroup = new GameObject(pair.Value.name);
             tileGroup.transform.parent = gameObject.transform;
             tileGroup.transform.localPosition = TileGroupOffset;
+            // Keep sprites in front of the opaque grass plane even on WebGL depth buffers.
+            // Offset in world space so the plane's rotation and scale cannot move the grid.
+            tileGroup.transform.position += Vector3.back;
             tileGroups.Add(pair.Key, tileGroup);
         }
 
