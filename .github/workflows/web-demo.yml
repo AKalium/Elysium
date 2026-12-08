@@ -72,6 +72,6 @@ jobs:
         if: steps.revision.outputs.current == 'true'
         with:
           deploy_key: ${{ secrets.DEMO_DEPLOY_KEY }}
-          external_repository: kelsxcx/elysium_sprint3_demo
+          external_repository: kelsxcx/Elysium-Demo
           publish_branch: gh-pages
           publish_dir: public

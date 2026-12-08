@@ -68,7 +68,7 @@ public sealed class CityPauseMenu : MonoBehaviour
     private void Update()
     {
         if (CityConsole.IsOpen || TechTreeUI.IsOpen || grid.IsReclaiming ||
-            Keyboard.current?.escapeKey.wasPressedThisFrame != true) return;
+            Keyboard.current?.pKey.wasPressedThisFrame != true) return;
         if (ownsPause)
         {
             if (savePage) menu.Back();
