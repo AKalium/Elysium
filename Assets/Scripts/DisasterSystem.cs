@@ -1,8 +1,6 @@
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
-using UnityEngine.EventSystems;
-using UnityEngine.InputSystem;
 using UnityEngine.UI;
 using TMPro;
 
@@ -39,7 +37,6 @@ public sealed class DisasterSystem : MonoBehaviour
         new Rect(0.51f, 0, 0.37f, 1f) };
     [SerializeField, Range(0, 1)] private float dailyChance = 0.1f;
     [SerializeField, Min(0)] private int cooldownDays = 3;
-    [SerializeField] private bool enableTestKeys = true;
     [SerializeField, Min(0.01f)] private float fadeSeconds = 2f;
     private int lastDisasterDay = -1000;
     private bool pendingDailyRoll;
@@ -133,14 +130,6 @@ public sealed class DisasterSystem : MonoBehaviour
             }
         }
 
-        var selected = EventSystem.current != null ? EventSystem.current.currentSelectedGameObject : null;
-        bool typing = selected != null && (selected.GetComponent<InputField>() != null || selected.GetComponent<TMP_InputField>() != null);
-        var keyboard = Keyboard.current;
-        if (enableTestKeys && !typing && keyboard != null)
-        {
-            if (keyboard.kKey.wasPressedThisFrame) { Trigger(DisasterKind.Fire); return; }
-            if (keyboard.lKey.wasPressedThisFrame) { Trigger(DisasterKind.Flood); return; }
-        }
         if (milestonesShown < milestonesReached && canPlayDialogue)
         {
             int residents = PopulationMilestones[milestonesShown];

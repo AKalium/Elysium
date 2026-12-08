@@ -10,8 +10,7 @@ Dawny also explains the new city rules on days 3, 6, 8, 15, and 51.
 ## How to test it
 
 - Open MainScene, press Play, and place some buildings.
-- On day 8 or later, press **K for a fire** or **L for a flood**. These keys
-  skip the pollution requirements and cooldown for testing.
+- From day 8 onward, check that K and L cannot force disasters.
 - Make sure the game is unpaused and any daily report or dialogue is closed.
 - If the text is still appearing, the first Continue finishes the text and the
   next one closes the dialogue.
@@ -27,8 +26,7 @@ From day 8 onward, the game checks once per day after you close the daily report
 - If both get picked, the game randomly chooses one. You won't get both on the
   same day.
 - After a disaster, the next 3 days are skipped. If one happens on day 8, the
-  next possible day is day 12. Triggering one with a key also starts this
-  cooldown, but you can keep using the keys to test.
+  next possible day is day 12.
 
 ## What happens to buildings
 
@@ -62,8 +60,7 @@ The setup is in `Assets/Disasters/NaturalDisasters.prefab`, which is already
 in MainScene. It uses our existing `Assets/Intro/Dialogue.prefab`, so the
 dialogue UI can still be edited there. The intro still works the same way.
 You can change the fade duration, disaster chance, cooldown, and portrait
-framing on the disaster prefab. Turn off **Enable Test Keys** when we don't
-want the shortcuts available anymore.
+framing on the disaster prefab.
 
 Dawny's cutscenes wait for active `IntroDialogue` conversations and for the
 clock to be unpaused.

@@ -74,5 +74,4 @@ MonoBehaviour:
     height: 1
   dailyChance: 0.1
   cooldownDays: 3
-  enableTestKeys: 1
   fadeSeconds: 2
