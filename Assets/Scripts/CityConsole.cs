@@ -79,13 +79,77 @@ internal sealed class CityConsole : MonoBehaviour
         input.transform.SetAsLastSibling();
         input.text = "";
         // The input field processes the same Enter and deactivates later in this frame.
-        refocusPrompt = true;
+        refocusPrompt = active == this;
     }
 
     private string RunCommand(string command)
     {
         string[] parts = command.Split((char[])null, StringSplitOptions.RemoveEmptyEntries);
         if (parts.Length == 0) return "";
+        if (parts.Length == 2 && parts[0].Equals("tri", StringComparison.OrdinalIgnoreCase))
+        {
+            BuildingIncidentKind? kind = parts[1].ToLowerInvariant() switch
+            {
+                "mfl" => BuildingIncidentKind.MachineryFailure,
+                "wfa" => BuildingIncidentKind.WaterFailure,
+                "pws" => BuildingIncidentKind.PollutedWater,
+                "poa" => BuildingIncidentKind.PowerOutage,
+                "rif" => BuildingIncidentKind.RoachInfestation,
+                "acr" => BuildingIncidentKind.AcidRain,
+                "hcs" => BuildingIncidentKind.HousingCrisis,
+                "gsg" => BuildingIncidentKind.SustainabilityGrant,
+                "apf" => BuildingIncidentKind.ApartmentFire,
+                "idf" => BuildingIncidentKind.IndustrialFire,
+                "inv" => BuildingIncidentKind.Investment,
+                _ => null
+            };
+            if (!kind.HasValue) return "";
+            if (FindAnyObjectByType<DisasterSystem>()?.TryForceBuildingIncident(kind.Value) != true)
+            {
+                if (kind == BuildingIncidentKind.PollutedWater)
+                    return "Place City Hall before triggering polluted water.";
+                if (kind == BuildingIncidentKind.MachineryFailure)
+                    return "Place a factory before triggering machinery failure.";
+                if (kind == BuildingIncidentKind.PowerOutage)
+                    return "Place a non-park building before triggering a power outage.";
+                if (kind == BuildingIncidentKind.RoachInfestation)
+                    return "Place an apartment before triggering a roach infestation.";
+                if (kind == BuildingIncidentKind.AcidRain)
+                    return "Place City Hall before triggering acid rain.";
+                if (kind == BuildingIncidentKind.HousingCrisis)
+                    return "Place City Hall before triggering a housing crisis.";
+                if (kind == BuildingIncidentKind.SustainabilityGrant)
+                    return "Place City Hall before triggering a sustainability grant.";
+                if (kind == BuildingIncidentKind.ApartmentFire)
+                    return "Place an apartment before triggering an apartment fire.";
+                if (kind == BuildingIncidentKind.IndustrialFire)
+                    return "Place a factory before triggering an industrial fire.";
+                if (kind == BuildingIncidentKind.Investment)
+                    return "Place City Hall before triggering an investment offer.";
+                return "Place an apartment before triggering a water failure.";
+            }
+            Close();
+            return kind.Value switch
+            {
+                BuildingIncidentKind.PollutedWater => "Triggered pollution in the city water supply.",
+                BuildingIncidentKind.MachineryFailure => "Triggered a machinery failure.",
+                BuildingIncidentKind.PowerOutage => "Triggered a power outage.",
+                BuildingIncidentKind.RoachInfestation => "Triggered a roach infestation.",
+                BuildingIncidentKind.AcidRain => "Triggered acid rain.",
+                BuildingIncidentKind.HousingCrisis => "Triggered a housing crisis.",
+                BuildingIncidentKind.SustainabilityGrant => "Triggered a government sustainability grant.",
+                BuildingIncidentKind.ApartmentFire => "Triggered an apartment fire.",
+                BuildingIncidentKind.IndustrialFire => "Triggered an industrial fire.",
+                BuildingIncidentKind.Investment => "Triggered an investment offer.",
+                _ => "Triggered a water system failure."
+            };
+        }
+        if (parts.Length == 1 && parts[0].Equals("sin", StringComparison.OrdinalIgnoreCase))
+        {
+            return FindAnyObjectByType<TutorialUI>(FindObjectsInactive.Include)?.SkipNewPlayerGuide() == true
+                ? "Skipped the new player guide."
+                : "";
+        }
         if (parts.Length == 1 && parts[0].Equals("rall", StringComparison.OrdinalIgnoreCase))
         {
             int completed = grid.CompleteAllResearch();
@@ -104,6 +168,14 @@ internal sealed class CityConsole : MonoBehaviour
             {
                 int added = city.AddConsoleResidents(amount);
                 return $"Added {added:N0} residents. Population: {city.Population:N0}.";
+            }
+            else if (parts[0].Equals("plu", StringComparison.OrdinalIgnoreCase))
+            {
+                var pollution = FindAnyObjectByType<PollutionSystem>();
+                if (pollution == null) return "";
+                int before = pollution.TotalPollution;
+                pollution.AddPollution(amount);
+                return $"Added {pollution.TotalPollution - before:N0} pollution. Total: {pollution.TotalPollution:N0}.";
             }
         }
         return "";

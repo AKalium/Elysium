@@ -46,6 +46,24 @@ public class GameState : MonoBehaviour
 
     internal void RestoreUnhousedResidents(int count) => UnhousedResidents = Math.Max(0, count);
 
+    internal void RemoveCityResidents(GridPlacementSystem grid, int count)
+    {
+        int unhoused = Math.Min(count, UnhousedResidents);
+        UnhousedResidents -= unhoused;
+        int remaining = count - unhoused;
+        foreach (var placement in grid.GetPlacedObjects())
+        {
+            if (remaining <= 0) break;
+            var housing = placement.Object.GetComponent<GridPlaceable>();
+            if (housing == null) continue;
+            int departing = Math.Min(remaining, housing.ResidentsProvided);
+            if (departing == 0) continue;
+            housing.RemoveResidents(departing);
+            remaining -= departing;
+        }
+        RefreshPopulation();
+    }
+
     public void RefreshPopulation()
     {
         if (RestoringMap) return;

@@ -13,7 +13,7 @@ public class GridPlaceable : MonoBehaviour
     public bool IsMayorsOffice => category == BuildingCategory.MayorsOffice ||
         (definition != null && definition.BuildingId == "city_hall");
     public int OfficeLevel { get; private set; } = 1;
-    public const int OfficeUpgradeCost = 1000;
+    public const int OfficeUpgradeCost = 750;
     public const int OfficeUpgradePopulation = 50;
     public const int OfficeLevelThreeCost = 3000;
     public const int OfficeLevelThreePopulation = 150;
@@ -88,7 +88,15 @@ public string BuildingTypeId => buildingTypeId;
     [SerializeField, Min(0)] private int residentsProvided;
     public bool IsTemporarilyUnavailable { get; private set; }
     public bool IsDamaged => TryGetComponent<DisasterDamage>(out var damage) && damage.IsDamaged;
-    public bool IsOperational => !IsTemporarilyUnavailable && !IsDamaged;
+    public bool IsOperational => !IsTemporarilyUnavailable && !IsDamaged && !PowerDisabled && !IndustrialFireDisabled;
+    internal bool IndustrialFireDisabled { get; set; }
+    internal bool PowerLinesUnfixed { get; set; }
+    internal bool PowerDisabled { get; set; }
+    internal bool OutageHappinessPenalty { get; set; }
+    internal bool HasRoaches { get; set; }
+    internal bool CanHavePowerOutage => Definition != null && !IsRoad &&
+        Definition.BuildingId is not ("park" or "water_park");
+    internal bool IsResidentialBuilding => IsApartment || Category == BuildingCategory.Residential;
     public void SetTemporarilyUnavailable(bool unavailable)
     {
         if (IsTemporarilyUnavailable == unavailable) return;
@@ -101,6 +109,22 @@ public string BuildingTypeId => buildingTypeId;
     public int ResidentsProvided => IsOperational ? Mathf.Max(0, residentsProvided) : 0;
 
     internal int SavedResidents => residentsProvided;
+    internal int WaterIncidentResolvedDay { get; set; }
+    internal int WaterIncidentPenalty { get; set; }
+    internal const int MachineryEffectDays = 10;
+    internal int MachineryProfitPercent { get; set; }
+    internal int MachineryProfitStartDay { get; set; }
+
+    internal int MachineryProfitPercentForDay(int day) =>
+        IsFactory && MachineryProfitStartDay > 0 && day >= MachineryProfitStartDay &&
+        day - MachineryProfitStartDay < MachineryEffectDays ? MachineryProfitPercent : 0;
+
+    internal bool IsFactory => Definition?.BuildingId is "factory" or "solar factory" or "filtered factory" or
+        "natural gas factory" or "recycling factory" or "hybrid factory" or "biomass_factory";
+    internal bool IsIndustrialHaltTarget => IsFactory || Definition?.BuildingId is "market" or "supermarket";
+
+    internal int WaterIncidentHappinessPenalty(int day) => WaterIncidentResolvedDay <= 0 ? 0 :
+        Mathf.Max(0, WaterIncidentPenalty - 15 * Mathf.Clamp(day - WaterIncidentResolvedDay, 0, 7));
 
     internal void RestoreResidents(int residents, bool foundingApartment)
     {
@@ -109,7 +133,8 @@ public string BuildingTypeId => buildingTypeId;
     }
 
     public bool IsApartment => Definition != null &&
-        Definition.BuildingId is "apartment" or "larger_apartment" or "green_apartment" or "green_larger_apartment" or "recycling_apartments";
+        Definition.BuildingId is "apartment" or "larger_apartment" or "green_apartment" or "green_larger_apartment" or
+            "recycling_apartments" or "hybrid_energy_apartments";
 
     public bool IsFoundingApartment { get; private set; }
     [SerializeField, Min(1)] private int constructionDay = 1;
@@ -121,7 +146,12 @@ public string BuildingTypeId => buildingTypeId;
     public double UpkeepForDay(int day) => Definition == null ? 0 :
         Definition.BuildingId == "factory" && day - constructionDay < 10 ? 0 : Definition.DailyUpkeep;
     public int HousingCapacity => !IsOperational ? 0 : IsApartment
-        ? Mathf.Max(Definition.BuildingId is "larger_apartment" or "green_larger_apartment" or "recycling_apartments" ? 15 : 10, ResidentsProvided)
+        ? Mathf.Max(Definition.BuildingId switch
+        {
+            "hybrid_energy_apartments" => 20,
+            "larger_apartment" or "green_larger_apartment" or "recycling_apartments" => 15,
+            _ => 10
+        }, ResidentsProvided)
         : ResidentsProvided;
 
     public void InitializeFoundingApartment()
@@ -158,6 +188,15 @@ public string BuildingTypeId => buildingTypeId;
     public Vector2Int Footprint => new Vector2Int(
         Mathf.Max(1, footprint.x),
         Mathf.Max(1, footprint.y));
+
+    internal void RestoreLegacyFootprint(Vector2Int savedFootprint)
+    {
+        Vector3 scale = transform.localScale;
+        scale.x *= (float)savedFootprint.x / Footprint.x;
+        scale.y *= (float)savedFootprint.y / Footprint.y;
+        transform.localScale = scale;
+        footprint = savedFootprint;
+    }
 
     private void OnValidate()
     {

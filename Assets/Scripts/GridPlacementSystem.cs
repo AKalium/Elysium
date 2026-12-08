@@ -7,9 +7,9 @@ using UnityEngine.EventSystems;
 public class GridPlacementSystem : MonoBehaviour {
     internal const int TechUnlockCost = 250;
     private const int AdvancedTechUnlockCost = 500;
-    private static readonly string[] TierFourProjects = { "biomass_factory", "circular_apartments", "land_reclamation" };
+    private static readonly string[] TierFourProjects = { "biomass_factory", "hybrid_energy_apartments", "land_reclamation", "supermarket" };
     internal const int ApartmentUpgradeCost = 50;
-    internal enum ApartmentUpgrade { Enlarge, Green, Recycling }
+    internal enum ApartmentUpgrade { Enlarge, Green, Recycling, HybridEnergy }
     private readonly HashSet<string> unlockedBuildings = new(System.StringComparer.Ordinal);
     [SerializeField] private DailyEconomy economy;
     private TimeEconomyHUD timeHUD;
@@ -32,6 +32,9 @@ public class GridPlacementSystem : MonoBehaviour {
     [SerializeField] private Vector2 gridOrigin = new Vector2(-48f, -48f);
     [SerializeField] private GameObject[] placeablePrefabs = new GameObject[0];
     [SerializeField] private CurrencySystem currency;
+    internal CurrencySystem Wallet => currency;
+    internal GridPlaceable BuildingAt(Vector2Int cell) =>
+        cellOwners.TryGetValue(cell, out var owner) && owner != null ? owner.GetComponent<GridPlaceable>() : null;
     [SerializeField] private BuildingStoreUI storeUI;
     [SerializeField] private Color gridColor = new Color(0.1f, 0.1f, 0.1f, 0.3f);
     [SerializeField] private Color validPlacementColor = new Color(0.2f, 1f, 0.2f, 0.9f);
@@ -65,11 +68,28 @@ private int ghostPrefabIndex = -1;
         if (Time.timeScale > 0f) pausePurchases.Clear();
     }
     private int DemolitionRefund(GameObject building, int cost) =>
+        building.GetComponent<DisasterDamage>()?.IsRuinedFactory == true ? cost / 5 :
         Time.timeScale == 0f && pausePurchases.Contains(building)
             ? cost : currency.CalculateDemolitionRefund(cost);
 
     private int freeRoadsUsed;
     private int foundingApartmentsUsed;
+    internal const int HousingDiscount = 25;
+    internal const int HousingCrisisDays = 5;
+    internal int HousingShortageDays { get; set; }
+    internal int ApartmentDiscounts { get; private set; }
+
+    internal void ReportHousingSubsidy(bool awarded)
+    {
+        if (awarded)
+        {
+            ApartmentDiscounts++;
+            storeUI?.RefreshPrices();
+        }
+        storeUI?.ShowMessage(awarded
+            ? $"Housing subsidy approved. Save ${HousingDiscount} on your next apartment."
+            : "No apartment discount was awarded.");
+    }
     public int FreeRoadsRemaining => Mathf.Max(0, 10 - freeRoadsUsed);
     private Vector2Int hoveredCell;
     private Vector2Int hoveredFootprint = Vector2Int.one;
@@ -181,6 +201,8 @@ private int ghostPrefabIndex = -1;
         if (hybridFactory != null) RegisterBuilding(hybridFactory);
         var biomassFactory = Resources.Load<BuildingData>("BiomassFactory");
         if (biomassFactory != null) RegisterBuilding(biomassFactory);
+        var supermarket = Resources.Load<BuildingData>("Supermarket");
+        if (supermarket != null) RegisterBuilding(supermarket);
         var largerApartment = Resources.Load<BuildingData>("LargerApartment");
         if (largerApartment != null) RegisterBuilding(largerApartment);
         var greenApartment = Resources.Load<BuildingData>("GreenApartment");
@@ -189,6 +211,8 @@ private int ghostPrefabIndex = -1;
         if (greenLargerApartment != null) RegisterBuilding(greenLargerApartment);
         var recyclingApartments = Resources.Load<BuildingData>("RecyclingApartments");
         if (recyclingApartments != null) RegisterBuilding(recyclingApartments);
+        var hybridEnergyApartments = Resources.Load<BuildingData>("HybridEnergyApartments");
+        if (hybridEnergyApartments != null) RegisterBuilding(hybridEnergyApartments);
         var beachResort = Resources.Load<BuildingData>("BeachResort");
         if (beachResort != null) RegisterBuilding(beachResort);
         var recoveryCenter = Resources.Load<BuildingData>("ResourceRecoveryCenter");
@@ -417,6 +441,11 @@ private int ghostPrefabIndex = -1;
         }
 
         RegisterPlacement(placedObject, cell, footprint, cost);
+        if (placeable != null && placeable.IsApartment && ApartmentDiscounts > 0)
+        {
+            ApartmentDiscounts--;
+            storeUI?.RefreshPrices();
+        }
         if (definition?.BuildingId == "city_hall") cityFounded = true;
         if (prefab.name == "road" && freeRoadsUsed < 10) freeRoadsUsed++;
         var placedBuilding = placedObject.GetComponent<GridPlaceable>();
@@ -481,6 +510,8 @@ private int ghostPrefabIndex = -1;
         save.unlockedBuildings = new List<string>(unlockedBuildings);
         save.freeRoadsUsed = freeRoadsUsed;
         save.foundingApartmentsUsed = foundingApartmentsUsed;
+        save.housingShortageDays = HousingShortageDays;
+        save.apartmentDiscounts = ApartmentDiscounts;
         save.hasPreviousDayStats = HasPreviousDayStats;
         save.previousHappiness = PreviousHappiness;
         save.previousEmployment = PreviousEmployment;
@@ -499,6 +530,15 @@ private int ghostPrefabIndex = -1;
                 paidCost = paidCosts[item.Object],
                 constructionDay = building.ConstructionDay,
                 residents = building.SavedResidents,
+                waterIncidentResolvedDay = building.WaterIncidentResolvedDay,
+                waterIncidentPenalty = building.WaterIncidentPenalty,
+                machineryProfitPercent = building.MachineryProfitPercent,
+                machineryProfitStartDay = building.MachineryProfitStartDay,
+                powerLinesUnfixed = building.PowerLinesUnfixed,
+                powerDisabled = building.PowerDisabled,
+                industrialFireDisabled = building.IndustrialFireDisabled,
+                outageHappinessPenalty = building.OutageHappinessPenalty,
+                hasRoaches = building.HasRoaches,
                 foundingApartment = building.IsFoundingApartment,
                 officeLevel = building.IsMayorsOffice ? building.OfficeLevel : 0,
                 pausePurchase = save.keyboardPaused && pausePurchases.Contains(item.Object),
@@ -525,7 +565,9 @@ private int ghostPrefabIndex = -1;
         {
             if (entry == null || string.IsNullOrEmpty(entry.buildingId) ||
                 !prefabs.TryGetValue(entry.buildingId, out var prefab) ||
-                entry.footprint != GetFootprint(prefab) || !FitsGrid(entry.anchor, entry.footprint) ||
+                (entry.footprint != GetFootprint(prefab) &&
+                    !(entry.buildingId == "supermarket" && entry.footprint == new Vector2Int(2, 2))) ||
+                !FitsGrid(entry.anchor, entry.footprint) ||
                 entry.paidCost < 0 || entry.residents < 0 ||
                 (entry.damaged && !System.Enum.IsDefined(typeof(DisasterKind), entry.disaster)))
                 throw new System.IO.InvalidDataException("The save contains an invalid or unavailable building.");
@@ -560,7 +602,18 @@ private int ghostPrefabIndex = -1;
                 var building = CreatePlacement(prefabs[entry.buildingId], entry.anchor, entry.footprint);
                 RegisterPlacement(building, entry.anchor, entry.footprint, entry.paidCost);
                 var placeable = building.GetComponent<GridPlaceable>();
+                if (placeable.Footprint != entry.footprint)
+                    placeable.RestoreLegacyFootprint(entry.footprint);
                 placeable.RestoreResidents(entry.residents, entry.foundingApartment);
+                placeable.WaterIncidentResolvedDay = entry.waterIncidentResolvedDay;
+                placeable.WaterIncidentPenalty = Mathf.Clamp(entry.waterIncidentPenalty, 0, 100);
+                placeable.MachineryProfitPercent = Mathf.Clamp(entry.machineryProfitPercent, -30, 10);
+                placeable.MachineryProfitStartDay = entry.machineryProfitStartDay;
+                placeable.PowerLinesUnfixed = entry.powerLinesUnfixed;
+                placeable.PowerDisabled = entry.powerLinesUnfixed && entry.powerDisabled;
+                placeable.IndustrialFireDisabled = entry.industrialFireDisabled;
+                placeable.OutageHappinessPenalty = entry.powerLinesUnfixed && entry.outageHappinessPenalty;
+                placeable.HasRoaches = entry.hasRoaches;
                 placeable.RestoreOfficeLevel(entry.officeLevel);
                 placeable.InitializeConstructionDay(entry.constructionDay);
                 if (entry.pausePurchase && save.keyboardPaused) pausePurchases.Add(building);
@@ -582,6 +635,8 @@ private int ghostPrefabIndex = -1;
 
         freeRoadsUsed = save.freeRoadsUsed;
         foundingApartmentsUsed = save.foundingApartmentsUsed;
+        HousingShortageDays = Mathf.Clamp(save.housingShortageDays, 0, HousingCrisisDays);
+        ApartmentDiscounts = Mathf.Max(0, save.apartmentDiscounts);
         HasPreviousDayStats = save.hasPreviousDayStats;
         PreviousHappiness = save.previousHappiness;
         PreviousEmployment = save.previousEmployment;
@@ -591,7 +646,11 @@ private int ghostPrefabIndex = -1;
             !prefabs[entry.buildingId].GetComponent<GridPlaceable>().IsRoad);
         unlockedBuildings.Clear();
         if (save.unlockedBuildings != null)
+        {
             unlockedBuildings.UnionWith(save.unlockedBuildings.FindAll(RequiresTechUnlock));
+            if (save.unlockedBuildings.Contains("circular_apartments"))
+                unlockedBuildings.Add("hybrid_energy_apartments");
+        }
         else
             foreach (var entry in save.placements)
                 if (RequiresTechUnlock(entry.buildingId)) unlockedBuildings.Add(entry.buildingId);
@@ -611,6 +670,10 @@ private int ghostPrefabIndex = -1;
     {
         switch (building?.Definition?.BuildingId)
         {
+            case "market":
+                targetResource = "Supermarket";
+                cost = 1150;
+                return true;
             case "factory":
                 targetResource = "FilteredFactory";
                 cost = 130;
@@ -661,8 +724,11 @@ private int ghostPrefabIndex = -1;
         upgraded = null;
         var target = GetApartmentUpgrade(apartment, upgrade);
         if (!CanUpgradeApartment(apartment, target)) return false;
-        return TryReplaceBuilding(apartment, target, ApartmentUpgradeCost, out upgraded);
+        return TryReplaceBuilding(apartment, target, GetApartmentUpgradeCost(target), out upgraded);
     }
+
+    internal static int GetApartmentUpgradeCost(BuildingData target) =>
+        target.BuildingId == "hybrid_energy_apartments" ? 150 : ApartmentUpgradeCost;
 
     internal BuildingData GetApartmentUpgrade(GridPlaceable apartment, ApartmentUpgrade upgrade)
     {
@@ -672,6 +738,7 @@ private int ghostPrefabIndex = -1;
             ("apartment", ApartmentUpgrade.Green) => "GreenApartment",
             ("larger_apartment", ApartmentUpgrade.Green) or ("green_apartment", ApartmentUpgrade.Enlarge) => "GreenLargerApartment",
             ("green_larger_apartment", ApartmentUpgrade.Recycling) => "RecyclingApartments",
+            ("recycling_apartments", ApartmentUpgrade.HybridEnergy) => "HybridEnergyApartments",
             _ => null
         };
         var target = resource != null ? Resources.Load<BuildingData>(resource) : null;
@@ -681,7 +748,7 @@ private int ghostPrefabIndex = -1;
     internal bool CanUpgradeApartment(GridPlaceable apartment, BuildingData target) =>
         apartment != null && apartment.IsApartment && target != null &&
         apartment.IsOperational && objectCells.ContainsKey(apartment.gameObject) &&
-        HasRequiredMayorsOffice(target) && currency != null && currency.CanAfford(ApartmentUpgradeCost);
+        HasRequiredMayorsOffice(target) && currency != null && currency.CanAfford(GetApartmentUpgradeCost(target));
 
     private bool TryReplaceBuilding(GridPlaceable building, BuildingData target, int cost, out GridPlaceable upgraded)
     {
@@ -705,6 +772,15 @@ private int ghostPrefabIndex = -1;
         upgraded.InitializeConstructionDay(building.ConstructionDay);
         if (building.IsApartment)
             upgraded.RestoreResidents(building.SavedResidents, building.IsFoundingApartment);
+        upgraded.WaterIncidentResolvedDay = building.WaterIncidentResolvedDay;
+        upgraded.WaterIncidentPenalty = building.WaterIncidentPenalty;
+        upgraded.MachineryProfitPercent = building.MachineryProfitPercent;
+        upgraded.MachineryProfitStartDay = building.MachineryProfitStartDay;
+        upgraded.PowerLinesUnfixed = building.PowerLinesUnfixed;
+        upgraded.PowerDisabled = building.PowerDisabled;
+        upgraded.IndustrialFireDisabled = building.IndustrialFireDisabled;
+        upgraded.OutageHappinessPenalty = building.OutageHappinessPenalty;
+        upgraded.HasRoaches = building.HasRoaches;
         foreach (var cell in cells) cellOwners[cell] = replacement;
         objectCells.Remove(original);
         objectCells.Add(replacement, cells);
@@ -772,6 +848,7 @@ private int ghostPrefabIndex = -1;
         }
 
         bool removedRoad = IsRoadAt(cell);
+        FindAnyObjectByType<DisasterSystem>()?.CancelIncidentFor(placedObject);
         var affected = new HashSet<GameObject>();
         if (removedRoad && objectCells.TryGetValue(placedObject, out var roadCells))
         {
@@ -910,6 +987,8 @@ private int ghostPrefabIndex = -1;
         population += state?.UnhousedResidents ?? 0;
         state?.RefreshPopulation();
         int arrived = happinessArrivals + earningsArrivals;
+        if (completedDay > 0)
+            HousingShortageDays = arrivals > arrived ? Mathf.Min(HousingCrisisDays, HousingShortageDays + 1) : 0;
         int departed = unhappyDepartures + unemployedDepartures;
         long closing = population + arrived - departed;
         var summary = new System.Text.StringBuilder();
@@ -1082,6 +1161,7 @@ private int ghostPrefabIndex = -1;
         "recycling factory" => IsBuildingUnlocked("natural gas factory"),
         "hybrid factory" => IsBuildingUnlocked("recycling factory"),
         "recycling_apartments" => IsBuildingUnlocked("green_larger_apartment"),
+        "hybrid_energy_apartments" => IsBuildingUnlocked("recycling_apartments"),
         "resource_recovery_center" => IsBuildingUnlocked("recycling_center"),
         _ => true
     };
@@ -1371,7 +1451,7 @@ private bool HasReachedBuildingLimit(GameObject prefab)
         var placeable = placeablePrefabs[index].GetComponent<GridPlaceable>();
         if (placeable == null || placeable.Definition == null) return -1;
         if (placeablePrefabs[index].name == "road" && FreeRoadsRemaining > 0) return 0;
-        return placeable.Definition.Price;
+        return Mathf.Max(0, placeable.Definition.Price - (placeable.IsApartment && ApartmentDiscounts > 0 ? HousingDiscount : 0));
     }
 
     private void UpdateSelection() 
@@ -1409,6 +1489,7 @@ private bool HasReachedBuildingLimit(GameObject prefab)
     {
         var apartmentStats = GetComponent<ApartmentStatsUI>();
         return (EventSystem.current != null && EventSystem.current.IsPointerOverGameObject()) ||
+            DisasterSystem.ContainsIncidentScreenPoint(pointer) ||
             (apartmentStats != null && apartmentStats.ContainsScreenPoint(pointer)) ||
             (timeHUD != null && timeHUD.ContainsScreenPoint(pointer)) ||
             (budgetUI != null && budgetUI.ContainsScreenPoint(pointer)) ||

@@ -37,14 +37,63 @@ internal sealed class CitySave
     public int lastDailyPollution;
     public int lastDisasterDay;
     public bool pendingDisasterRoll;
+    public int missedRandomEventRolls;
+    public int waterInspectionsThroughDay;
+    public int waterIncidentDay;
+    public bool waterIncidentPanelClosed;
+    public bool machineryIncident;
+    public bool pollutedWaterIncident;
+    public bool powerOutageIncident;
+    public bool roachIncident;
+    public bool acidRainIncident;
+    public bool housingCrisisIncident;
+    public bool sustainabilityGrantIncident;
+    public bool apartmentFireIncident;
+    public bool industrialFireIncident;
+    public bool investmentIncident;
+    public bool investmentScandalIncident;
+    public List<InvestmentReview> investmentReviews;
+    public List<int> unacknowledgedInvestmentLosses;
+    public bool sustainabilityGrantAvailable;
+    public int sustainabilityCleanDays;
+    public bool sustainabilityThresholdExceeded;
+    public int housingShortageDays;
+    public int apartmentDiscounts;
+    public List<PendingIncident> queuedIncidents;
+    public bool acidRainLime;
+    public bool acidRainRepeat;
+    public int acidRainHaltDay;
+    public int acidRainIgnoredDay;
+    public bool roachesEradicated;
+    public bool waterPollutionControls;
+    public int waterCheckupThroughDay;
+    public int waterHappinessWithHospital;
+    public int waterHappinessWithoutHospital;
+    public Vector2Int waterIncidentAnchor;
     public int populationMilestonesReached;
     public int populationMilestonesShown;
     public int cityRuleAnnouncementsShown;
+    public bool usesDay16AnnouncementOrder;
+    public bool usesDay11AnnouncementOrder;
     public bool hasPreviousDayStats;
     public float previousHappiness;
     public float previousEmployment;
     public float previousOccupancy;
     public int previousPollution;
+
+    [Serializable]
+    internal struct InvestmentReview
+    {
+        public int dueDay;
+        public int initialPollution;
+    }
+
+    [Serializable]
+    internal struct PendingIncident
+    {
+        public BuildingIncidentKind kind;
+        public Vector2Int anchor;
+    }
 
     [Serializable]
     internal sealed class Placement
@@ -55,6 +104,15 @@ internal sealed class CitySave
         public int paidCost;
         public int constructionDay;
         public int residents;
+        public int waterIncidentResolvedDay;
+        public int waterIncidentPenalty;
+        public int machineryProfitPercent;
+        public int machineryProfitStartDay;
+        public bool powerLinesUnfixed;
+        public bool powerDisabled;
+        public bool industrialFireDisabled;
+        public bool outageHappinessPenalty;
+        public bool hasRoaches;
         public bool foundingApartment;
         public int officeLevel;
         public bool pausePurchase;

@@ -40,8 +40,7 @@ public class TutorialUI : MonoBehaviour
         }
         if (office && apartment && market)
         {
-            clock.FinishFoundingPause();
-            Destroy(card);
+            FinishFounding();
             return;
         }
         string Count(bool placed) => placed ? "1/1" : "0/1";
@@ -69,6 +68,20 @@ public class TutorialUI : MonoBehaviour
     }
 
     internal void SkipTutorial() => tutorialPanel.SetActive(false);
+
+    internal bool SkipNewPlayerGuide()
+    {
+        if (!IsOpen && (clock == null || !clock.FoundingPaused)) return false;
+        if (IsOpen) SkipTutorial();
+        if (clock != null && clock.FoundingPaused) FinishFounding();
+        return true;
+    }
+
+    private void FinishFounding()
+    {
+        clock.FinishFoundingPause();
+        Destroy(card);
+    }
 
     private void ShowFoundingTip()
     {

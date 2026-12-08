@@ -50,10 +50,12 @@ public class BuildingStoreUI : MonoBehaviour
         RegisterResourceBuilding("RecyclingFactory");
         RegisterResourceBuilding("HybridFactory");
         RegisterResourceBuilding("BiomassFactory");
+        RegisterResourceBuilding("Supermarket");
         RegisterResourceBuilding("LargerApartment");
         RegisterResourceBuilding("GreenApartment");
         RegisterResourceBuilding("GreenLargerApartment");
         RegisterResourceBuilding("RecyclingApartments");
+        RegisterResourceBuilding("HybridEnergyApartments");
         RegisterResourceBuilding("BeachResort");
         RegisterResourceBuilding("ResourceRecoveryCenter");
         InitializeCards();
@@ -297,6 +299,18 @@ public class BuildingStoreUI : MonoBehaviour
             return;
         }
 
+        RefreshPrices();
+        RefreshAvailability();
+        if (storePanel != null) storePanel.SetActive(true);
+        if (openStoreButton != null) openStoreButton.gameObject.SetActive(false);
+
+        if (cityBudgetButton != null)
+            cityBudgetButton.SetActive(false);
+    }
+
+    internal void RefreshPrices()
+    {
+        if (buildings == null || buildingCards == null) return;
         for (int i = 0; i < buildings.Length && i < buildingCards.Length; i++)
         {
             if (buildingCards[i] != null)
@@ -306,12 +320,6 @@ public class BuildingStoreUI : MonoBehaviour
             }
         }
 
-        RefreshAvailability();
-        if (storePanel != null) storePanel.SetActive(true);
-        if (openStoreButton != null) openStoreButton.gameObject.SetActive(false);
-
-        if (cityBudgetButton != null)
-            cityBudgetButton.SetActive(false);
     }
 
     private void OnDestroy()

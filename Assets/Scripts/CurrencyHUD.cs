@@ -16,11 +16,15 @@ public class CurrencyHUD : MonoBehaviour
     [SerializeField] private Text occupancyText;
 
     private GridPlacementSystem grid;
+    private DisasterSystem disasters;
+    private Button incidentButton;
     private float nextRefresh;
 
     private void Start()
     {
         grid = FindAnyObjectByType<GridPlacementSystem>();
+        disasters = FindAnyObjectByType<DisasterSystem>();
+        CreateIncidentButton();
 
         if (currency != null)
         {
@@ -31,6 +35,12 @@ public class CurrencyHUD : MonoBehaviour
 
     private void LateUpdate()
     {
+        if (incidentButton != null)
+        {
+            bool show = disasters != null && disasters.CanShowIncident;
+            if (incidentButton.gameObject.activeSelf != show)
+                incidentButton.gameObject.SetActive(show);
+        }
         if (Time.unscaledTime < nextRefresh || grid == null) return;
         nextRefresh = Time.unscaledTime + 0.25f;
 
@@ -64,6 +74,41 @@ public class CurrencyHUD : MonoBehaviour
                 ? $"Population: {(long)residents + unhoused:N0} ({residents:N0} housed)"
                 : $"Occupancy: {residents}/{capacity} ({occupancy:P0})";
         }
+    }
+
+    private void CreateIncidentButton()
+    {
+        if (disasters == null) return;
+        RectTransform bar = occupancyFill != null ? occupancyFill.rectTransform.parent as RectTransform
+            : occupancyText != null ? occupancyText.rectTransform.parent as RectTransform : null;
+        if (bar == null) return;
+
+        var host = new GameObject("Open Pending Incident", typeof(RectTransform), typeof(Image), typeof(Button));
+        var rect = (RectTransform)host.transform;
+        rect.SetParent(bar, false);
+        rect.anchorMin = rect.anchorMax = Vector2.zero;
+        rect.pivot = new Vector2(0, 1);
+        rect.anchoredPosition = new Vector2(0, -8);
+        rect.sizeDelta = new Vector2(44, 36);
+
+        var background = host.GetComponent<Image>();
+        background.color = Color.white;
+        incidentButton = host.GetComponent<Button>();
+        incidentButton.targetGraphic = background;
+        incidentButton.onClick.AddListener(disasters.OpenIncident);
+
+        var label = new GameObject("Label", typeof(RectTransform), typeof(Text)).GetComponent<Text>();
+        label.rectTransform.SetParent(rect, false);
+        label.rectTransform.anchorMin = Vector2.zero;
+        label.rectTransform.anchorMax = Vector2.one;
+        label.rectTransform.offsetMin = label.rectTransform.offsetMax = Vector2.zero;
+        label.font = Resources.Load<Font>("Expressway") ?? Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        label.fontSize = 28;
+        label.alignment = TextAnchor.MiddleCenter;
+        label.color = new Color32(24, 117, 57, 255);
+        label.text = "!";
+        label.raycastTarget = false;
+        host.SetActive(false);
     }
 
     private void UpdateCoins(int balance)

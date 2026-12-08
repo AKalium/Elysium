@@ -108,8 +108,12 @@ public class ApartmentStatsUI : MonoBehaviour
             serviceEffect += covered[i] ? 10 : -missingPenalties[i];
 
         }
-        parkBonus = GetParkBonus(grid, selected);
+        parkBonus = GetAmenityBonus(grid, selected);
         happiness = Mathf.Clamp(Mathf.RoundToInt(happiness + serviceEffect + parkBonus), 0, 100);
+        int day = FindAnyObjectByType<TimeManager>()?.SimulationDay ?? 1;
+        happiness = Mathf.Max(0, happiness - selected.WaterIncidentHappinessPenalty(day) -
+            (pollutionSystem?.WaterHappinessPenalty ?? 0) - (selected.OutageHappinessPenalty ? 30 : 0) -
+            (selected.HasRoaches ? 20 : 0) - (pollutionSystem?.AcidRainHappinessPenalty ?? 0));
     }
 
     public static float MissingServicePenalty(int normalPenalty, int day) =>
@@ -136,13 +140,15 @@ public class ApartmentStatsUI : MonoBehaviour
         var result = new Dictionary<GridPlaceable, int>();
         if (grid == null) return result;
         var homes = new List<GridPlaceable>();
+        bool industrialHalt = FindAnyObjectByType<PollutionSystem>()?.IndustrialHaltActive == true;
         var employers = new List<GridPlaceable>();
         foreach (var item in grid.GetPlacedObjects())
         {
             var building = item.Object.GetComponent<GridPlaceable>();
             if (building == null || !building.isActiveAndEnabled || !building.IsOperational) continue;
             if (building.ResidentsProvided > 0) homes.Add(building);
-            if (building.Definition != null && building.Definition.JobsProvided > 0) employers.Add(building);
+            if (building.Definition != null && building.Definition.JobsProvided > 0 &&
+                (!industrialHalt || !building.IsIndustrialHaltTarget)) employers.Add(building);
         }
         homes.Sort((a, b) => a.GetEntityId().CompareTo(b.GetEntityId()));
         employers.Sort((a, b) => a.GetEntityId().CompareTo(b.GetEntityId()));
@@ -189,6 +195,8 @@ public class ApartmentStatsUI : MonoBehaviour
     public static bool IsServiceActive(GridPlacementSystem grid, GridPlaceable building)
     {
         if (building == null || !building.isActiveAndEnabled || !building.IsOperational) return false;
+        if (building.IsIndustrialHaltTarget && FindAnyObjectByType<PollutionSystem>()?.IndustrialHaltActive == true)
+            return false;
         var data = building.Definition;
         if (data == null || data.Category != BuildingData.BuildingCategory.Services || data.JobsProvided == 0)
             return true;
@@ -197,22 +205,24 @@ public class ApartmentStatsUI : MonoBehaviour
         return assigned >= data.JobsProvided;
     }
 
-    private static int GetParkBonus(GridPlacementSystem grid, GridPlaceable home)
+    private static int GetAmenityBonus(GridPlacementSystem grid, GridPlaceable home)
     {
         int bonus = 0;
         int resortBonus = 0;
+        int supermarketBonus = 0;
         foreach (var item in grid.GetPlacedObjects())
         {
             var building = item.Object.GetComponent<GridPlaceable>();
             string id = building?.Definition?.BuildingId;
-            if (id is not ("park" or "beach_resort")) continue;
-            float radius = id == "park" ? 8 : 10;
+            if (id is not ("park" or "beach_resort" or "supermarket")) continue;
+            float radius = id == "beach_resort" ? 10 : 8;
             if (Vector2.Distance(home.transform.position, building.transform.position) > radius * grid.CellSize ||
                 !IsServiceActive(grid, building)) continue;
             if (id == "park") bonus += 5;
-            else resortBonus += 10;
+            else if (id == "beach_resort") resortBonus += 10;
+            else supermarketBonus = 8;
         }
-        return Mathf.Min(15, bonus) + resortBonus;
+        return Mathf.Min(15, bonus) + resortBonus + supermarketBonus;
     }
 
     private static void SetWhiteText(GUIStyle style)
@@ -249,16 +259,19 @@ public class ApartmentStatsUI : MonoBehaviour
         int capacity = selected.HousingCapacity;
         int revenueBonus = DailyEconomy.HappinessRevenueBonusPercent(happiness);
         var workplaces = GetWorkplaces(grid, selected);
-        int parkBonus = GetParkBonus(grid, selected);
+        int parkBonus = GetAmenityBonus(grid, selected);
         float[] missingPenalties = GetMissingServicePenalties(grid);
         int extraBasePay = 0;
         long workplaceRevenue = 0;
+        int day = FindAnyObjectByType<TimeManager>()?.SimulationDay ?? 1;
+        bool waterControls = FindAnyObjectByType<PollutionSystem>()?.IsWaterCheckupActive(day) == true;
         foreach (var workplace in workplaces)
         {
             extraBasePay += workplace.Value * DailyEconomy.ExtraBasePayPerWorker(workplace.Key.Definition);
-            workplaceRevenue += DailyEconomy.GetWorkplaceRevenue(workplace.Key.Definition, workplace.Value, happiness);
+            workplaceRevenue += DailyEconomy.GetWorkplaceRevenue(workplace.Key.Definition, workplace.Value, happiness, waterControls);
         }
-        long dailyRevenue = DailyEconomy.GetCitizenIncome(residents, working, happiness, extraBasePay) + workplaceRevenue;
+        bool hybridEnergy = DailyEconomy.HasHybridEnergyBonus(grid, selected);
+        long dailyRevenue = DailyEconomy.GetCitizenIncome(residents, working, happiness, extraBasePay, hybridEnergy) + workplaceRevenue;
         UpdatePanelBounds();
         if (bodyStyle == null)
         {
@@ -293,6 +306,7 @@ public class ApartmentStatsUI : MonoBehaviour
         DrawApartmentUpgrade(GridPlacementSystem.ApartmentUpgrade.Enlarge);
         DrawApartmentUpgrade(GridPlacementSystem.ApartmentUpgrade.Green);
         DrawApartmentUpgrade(GridPlacementSystem.ApartmentUpgrade.Recycling);
+        DrawApartmentUpgrade(GridPlacementSystem.ApartmentUpgrade.HybridEnergy);
         if (selected.IsTemporarilyUnavailable)
             GUILayout.Label("Temporarily unavailable: demolish and rebuild damaged bridges to restore road access. Residents are preserved.", bodyStyle);
         GUILayout.Label("Employed: " + working + " / " + workforce + " workers", bodyStyle);
@@ -306,7 +320,9 @@ public class ApartmentStatsUI : MonoBehaviour
         GUILayout.Label("Average happiness: " + Mathf.Clamp(happiness, 0, 100) + " / 100", titleStyle);
         GUILayout.Space(14);
         GUILayout.Label($"Resident income: ${dailyRevenue:N0}  (+{revenueBonus}% happiness bonus)", bodyStyle);
-        GUILayout.Label("Workers earn $6/day, $7 at recycling factories, $8 at hybrid factories, or $10 at biomass factories. Workplace bonuses are $8 at standard factories, $11 at filtered and solar factories, $13 at natural gas factories, $15 at recycling factories, $17 at hybrid factories, $18 at biomass factories, and $4 at markets. Other residents earn $1/day.", bodyStyle);
+        if (hybridEnergy)
+            GUILayout.Label($"+{DailyEconomy.HybridEnergyRevenueBonus}% resident revenue from Hybrid Energy Apartments.", bodyStyle);
+        GUILayout.Label("Workers earn $6/day, $7 at recycling factories, $8 at hybrid factories, $9 at supermarkets, or $10 at biomass factories. Workplace bonuses are $8 at standard factories, $11 at filtered and solar factories, $13 at natural gas factories, $15 at recycling factories, $17 at hybrid factories, $18 at biomass factories, $16 at supermarkets, and $4 at markets. Other residents earn $1/day.", bodyStyle);
         GUILayout.Label("Services require every job to be filled before providing benefits. Upkeep still applies while understaffed.", bodyStyle);
         GUILayout.Label("Revenue bonus: +5% at 40 happiness, then +4 percentage points every 10 happiness, capped at +25% at 90.", bodyStyle);
         GUILayout.Space(14);
@@ -320,7 +336,7 @@ public class ApartmentStatsUI : MonoBehaviour
         }
         GUI.color = Color.white;
         GUILayout.Label("Unemployment    -" + unemployment, bodyStyle);
-        GUILayout.Label("Nearby parks and resorts    +" + parkBonus, bodyStyle);
+        GUILayout.Label("Nearby amenities    +" + parkBonus, bodyStyle);
         GUILayout.Label("City pollution    -" + pollution, bodyStyle);
         GUILayout.Space(14);
         GUILayout.Label("Hospitals cover 15 tiles; other services cover 12 tiles. 66% of residents are available to work, rounded up.", bodyStyle);
@@ -337,7 +353,7 @@ public class ApartmentStatsUI : MonoBehaviour
         if (target == null) return;
         bool wasEnabled = GUI.enabled;
         GUI.enabled = wasEnabled && grid.CanUpgradeApartment(selected, target);
-        if (GUILayout.Button($"Upgrade to {target.BuildingName} - ${GridPlacementSystem.ApartmentUpgradeCost:N0}",
+        if (GUILayout.Button($"Upgrade to {target.BuildingName} - ${GridPlacementSystem.GetApartmentUpgradeCost(target):N0}",
             buttonStyle) && grid.TryUpgradeApartment(selected, upgrade, out var upgraded))
             selected = upgraded;
         GUI.enabled = wasEnabled;
