@@ -29,8 +29,12 @@ public static class CentralRoadVerification
         var bridge = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/bridge.prefab");
         Check(terrain != null && bridge != null && bridge.GetComponent<SpriteRenderer>().sprite != null,
             "Terrain and bridge graphics are wired");
-        Check(f.Grid.IsRoadConnected(f.Center) && !terrain.IsWaterAt(f.Grid.CellToWorld(f.Center)),
-            "Starting road is on land");
+        Check(f.Grid.IsRoadConnected(f.Center), "Starting entrance road is connected");
+        int landRoads = 0;
+        foreach (var item in f.Grid.GetPlacedObjects())
+            if (item.IsRoad && !item.Object.GetComponent<GridPlaceable>().IsBridge) landRoads++;
+        Check(landRoads >= 3, "Starting road includes at least three land roads");
+        Check(landRoads == 10, "Starting road ends after placing ten land roads");
 
         var water = f.Center;
         int nearestDistance = int.MaxValue;
@@ -115,21 +119,19 @@ public static class CentralRoadVerification
         RoadNetworkTestSupport.LayPath(f.Grid, f.Center, f.Center + new Vector2Int(2, 0));
         var top = f.Center + new Vector2Int(2, 1);
         var bottom = f.Center + new Vector2Int(2, -2);
-        var baseline = f.Economy.Forecast();
-        int population = f.State.Population;
         Place(f, f.House, top); Place(f, f.House, bottom);
         int balance = f.Wallet.Balance;
         var end = f.Center + new Vector2Int(2, 0);
         f.Grid.DestroyBuilding(end);
-        Cleared(f, top); Cleared(f, bottom);
-        Check(f.State.Population == population, "Automatic demolition removes population");
-        Check(f.Economy.Forecast().Income == baseline.Income &&
-            f.Economy.Forecast().Upkeep == baseline.Upkeep - f.Road.GetComponent<GridPlaceable>().Definition.DailyUpkeep,
-            "Automatic demolition removes daily finances");
-        Check(f.Wallet.Balance == balance + Refund(f, f.Road) + 2 * Refund(f, f.House), "Road and both buildings refund once");
+        var topBuilding = BuildingAt(f, top);
+        var bottomBuilding = BuildingAt(f, bottom);
+        Check(topBuilding != null && bottomBuilding != null &&
+            topBuilding.IsTemporarilyUnavailable && bottomBuilding.IsTemporarilyUnavailable,
+            "Disconnected buildings are preserved and marked unavailable");
+        Check(f.Wallet.Balance == balance + Refund(f, f.Road), "Only the demolished road is refunded");
         balance = f.Wallet.Balance;
-        f.Grid.DestroyBuilding(end); f.Grid.DestroyBuilding(top);
-        Check(f.Wallet.Balance == balance, "No duplicate refunds");
+        f.Grid.DestroyBuilding(end);
+        Check(f.Wallet.Balance == balance, "No duplicate road refund");
 
         f = RoadNetworkTestSupport.Fresh();
         RoadNetworkTestSupport.LayPath(f.Grid, f.Center, f.Center + new Vector2Int(6, 0));
@@ -138,20 +140,22 @@ public static class CentralRoadVerification
         balance = f.Wallet.Balance;
         var bridge = f.Center + new Vector2Int(2, 0);
         f.Grid.DestroyBuilding(bridge);
-        Cleared(f, home);
-        Check(f.Grid.IsCellOccupied(f.Center + new Vector2Int(6, 0)) &&
+        var disconnectedHome = BuildingAt(f, home);
+        Check(disconnectedHome != null && disconnectedHome.IsTemporarilyUnavailable &&
+            f.Grid.IsCellOccupied(f.Center + new Vector2Int(6, 0)) &&
             !f.Grid.IsRoadConnected(f.Center + new Vector2Int(6, 0)), "Distant buildings lose access even when local roads remain");
-        Check(f.Wallet.Balance == balance + Refund(f, f.Road) + Refund(f, f.House), "Distant demolition refund");
+        Check(f.Wallet.Balance == balance + Refund(f, f.Road), "Disconnected building is not refunded or removed");
         Place(f, f.Road, bridge);
-        Check(f.Grid.IsRoadConnected(f.Center + new Vector2Int(6, 0)), "Replacing bridge reconnects network");
-        Place(f, f.House, home);
+        Check(f.Grid.IsRoadConnected(f.Center + new Vector2Int(6, 0)) &&
+            !disconnectedHome.IsTemporarilyUnavailable, "Replacing bridge restores the existing building's access");
         balance = f.Wallet.Balance;
         f.Grid.DestroyBuilding(f.Center);
-        Cleared(f, home);
-        Check(!f.Grid.IsRoadConnected(f.Center + Vector2Int.right) && f.Wallet.Balance == balance + Refund(f, f.House),
-            "Removing free center disconnects city and grants no road refund");
+        Check(BuildingAt(f, home) == disconnectedHome && disconnectedHome.IsTemporarilyUnavailable &&
+            !f.Grid.IsRoadConnected(f.Center + Vector2Int.right) && f.Wallet.Balance == balance,
+            "Removing the central road preserves buildings and grants no road refund");
         Check(!f.Grid.TryPlace(f.House, home, out _), "Buildings rejected while center is missing");
-        Place(f, f.Road, f.Center); Place(f, f.House, home);
+        Place(f, f.Road, f.Center);
+        Check(!disconnectedHome.IsTemporarilyUnavailable, "Restoring the central road reactivates existing buildings");
     }
 
     private static void AlternateRoute()
@@ -167,7 +171,8 @@ public static class CentralRoadVerification
         f.Grid.DestroyBuilding(f.Center + new Vector2Int(2, 0));
         Check(f.Grid.IsCellOccupied(home) && f.Grid.IsRoadConnected(far), "Alternative route preserves buildings after first cut");
         f.Grid.DestroyBuilding(f.Center + new Vector2Int(3, -2));
-        Cleared(f, home);
+        Check(f.Grid.IsCellOccupied(home) && BuildingAt(f, home).IsTemporarilyUnavailable,
+            "Cutting all routes preserves the disconnected building");
 
         // Access on a different edge of the whole footprint is also valid.
         f = RoadNetworkTestSupport.Fresh();
@@ -177,7 +182,9 @@ public static class CentralRoadVerification
         home = f.Center + new Vector2Int(5, 1); Place(f, f.House, home);
         f.Grid.DestroyBuilding(f.Center + new Vector2Int(5, 0));
         Check(f.Grid.IsCellOccupied(home), "Connected road on far footprint edge preserves building");
-        f.Grid.DestroyBuilding(f.Center + new Vector2Int(7, 2)); Cleared(f, home);
+        f.Grid.DestroyBuilding(f.Center + new Vector2Int(7, 2));
+        Check(f.Grid.IsCellOccupied(home) && BuildingAt(f, home).IsTemporarilyUnavailable,
+            "Cutting the last footprint-edge route preserves the building");
     }
 
     private static void BulkDemolition()
@@ -189,9 +196,10 @@ public static class CentralRoadVerification
         Delete(f, f.Center + new Vector2Int(2, 0), true, true, true);
         Delete(f, f.Center + new Vector2Int(5, 0), true, false, true);
         for (int x = 2; x <= 5; x++) Check(!f.Grid.IsCellOccupied(f.Center + new Vector2Int(x, 0)), "Fast drag clears skipped road tiles");
-        Cleared(f, home);
+        Check(f.Grid.IsCellOccupied(home) && BuildingAt(f, home).IsTemporarilyUnavailable,
+            "Bulk demolition preserves disconnected buildings");
         Check(f.Grid.IsCellOccupied(f.Center + new Vector2Int(7, 0)), "Disconnected road tiles remain on map");
-        Check(f.Wallet.Balance == balance + 4 * Refund(f, f.Road) + Refund(f, f.House), "Bulk road and building refunds are exact");
+        Check(f.Wallet.Balance == balance + 4 * Refund(f, f.Road), "Bulk demolition refunds only demolished roads");
         balance = f.Wallet.Balance;
         Delete(f, f.Center + new Vector2Int(2, 0), true, false, true);
         Check(f.Wallet.Balance == balance, "Retracing demolition does not refund again");
@@ -242,6 +250,13 @@ public static class CentralRoadVerification
 
     private static int Refund(F f, GameObject prefab) => Mathf.FloorToInt(prefab.GetComponent<GridPlaceable>().Definition.Price *
         new SerializedObject(f.Wallet).FindProperty("demolitionRefundRate").floatValue);
+    private static GridPlaceable BuildingAt(F f, Vector2Int anchor)
+    {
+        foreach (var item in f.Grid.GetPlacedObjects())
+            if (!item.IsRoad && item.Anchor == anchor) return item.Object.GetComponent<GridPlaceable>();
+        return null;
+    }
+
     private static void Place(F f, GameObject prefab, Vector2Int cell)
     { Check(f.Grid.TryPlace(prefab, cell, out _), "Place " + prefab.name + " at " + cell); }
     private static void Cleared(F f, Vector2Int anchor)

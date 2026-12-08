@@ -49,7 +49,12 @@ public class PerlinNoiseMap : MonoBehaviour
     [SerializeField, Range(1, 4)] private int sandWidth = 1;        // outline thickness in tiles
     [SerializeField] private bool sandIncludesDiagonals = true;     // false = thinner, cleaner edges
 
-    private void Awake() => InitializeSeed();
+    private void Awake()
+    {
+        var save = CitySaveSlots.PendingLoad;
+        if (save != null && save.hasTerrainSeed) RestoreTerrain(save);
+        else InitializeSeed();
+    }
     
     private void InitializeSeed()
     {

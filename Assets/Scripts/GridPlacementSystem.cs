@@ -31,6 +31,8 @@ public class GridPlacementSystem : MonoBehaviour {
     [SerializeField, Min(1)] private int gridHeight = 100;
     [SerializeField] private Vector2 gridOrigin = new Vector2(-48f, -48f);
     [SerializeField] private GameObject[] placeablePrefabs = new GameObject[0];
+    private const int MinimumStartingLandRoads = 3;
+    private const int TargetStartingLandRoads = 10;
     [SerializeField] private CurrencySystem currency;
     internal CurrencySystem Wallet => currency;
     internal GridPlaceable BuildingAt(Vector2Int cell) =>
@@ -126,44 +128,58 @@ private int ghostPrefabIndex = -1;
 
     private bool cityFounded;
     private Vector2Int? startingRoadCell;
-    public Vector2Int CentralRoadCell => startingRoadCell ?? new Vector2Int(gridWidth / 2, gridHeight / 2);
+    public Vector2Int CentralRoadCell => startingRoadCell ?? new Vector2Int(gridWidth - 1, gridHeight / 2);
 
     private Vector2Int FindStartingRoadCell()
     {
-        var center = new Vector2Int(gridWidth / 2, gridHeight / 2);
-        if (!IsWaterCell(center)) return center;
+        int rightX = gridWidth - 1;
+        int centerY = gridHeight / 2;
 
-        var closest = center;
-        int closestDistance = int.MaxValue;
-        for (int x = 0; x < gridWidth; x++)
+        int bestY = centerY;
+        int bestLandRoads = -1;
+        int bestDistance = int.MaxValue;
         for (int y = 0; y < gridHeight; y++)
         {
-            int distance = Mathf.Abs(x - center.x) + Mathf.Abs(y - center.y);
-            if (distance >= closestDistance) continue;
-            var candidate = new Vector2Int(x, y);
-            if (IsWaterCell(candidate)) continue;
-            closest = candidate;
-            closestDistance = distance;
+            int landRoads = 0;
+            for (int x = 0; x <= rightX; x++)
+                if (!IsWaterCell(new Vector2Int(x, y))) landRoads++;
+
+            int distance = Mathf.Abs(y - centerY);
+            if (landRoads > bestLandRoads || (landRoads == bestLandRoads && distance < bestDistance))
+            {
+                bestY = y;
+                bestLandRoads = landRoads;
+                bestDistance = distance;
+            }
         }
-        return closest;
+
+        return new Vector2Int(rightX, bestY);
     }
 
     private void Start()
     {
         if (restoredMap || CitySaveSlots.PendingLoad != null || IsRoadAt(CentralRoadCell)) return;
+        var startingRight = CentralRoadCell;
         var stoneBridgePrefab = Resources.Load<BuildingData>("StoneBridge")?.BuildingPrefab;
         foreach (var prefab in placeablePrefabs)
         {
             if (prefab == null || prefab.name != "road") continue;
-            if (!TryPlaceInternal(prefab, CentralRoadCell, true, out _))
-                Debug.LogError("Could not create the starting central road.", this);
-            for (int i = 1; i < 75; i++)
+            int landRoadsPlaced = 0;
+            for (int offset = 0; offset < gridWidth && landRoadsPlaced < TargetStartingLandRoads; offset++)
             {
-                var tile = new Vector2Int(i,0);
-                tile += CentralRoadCell;
-                var startingPrefab = IsWaterCell(tile) ? stoneBridgePrefab : prefab;
-                TryPlaceInternal(startingPrefab, tile, true, out _);
+                var tile = startingRight - new Vector2Int(offset, 0);
+                bool onLand = !IsWaterCell(tile);
+                var startingPrefab = onLand ? prefab : stoneBridgePrefab;
+                if (!TryPlaceInternal(startingPrefab, tile, true, out _))
+                    Debug.LogError($"Could not create starting road tile at {tile}.", this);
+                else if (onLand) landRoadsPlaced++;
             }
+            if (landRoadsPlaced < MinimumStartingLandRoads)
+                Debug.LogError($"Only {landRoadsPlaced} starting roads could be placed on land; at least {MinimumStartingLandRoads} are required.", this);
+            else if (landRoadsPlaced < TargetStartingLandRoads)
+                Debug.LogWarning($"Starting road ended after {landRoadsPlaced} land tiles; {TargetStartingLandRoads} were requested.", this);
+            roadNetworkDirty = true;
+            RebuildRoadNetwork();
             return;
         }
         Debug.LogError("GridPlacementSystem needs a road prefab for the starting central road.", this);
@@ -427,7 +443,7 @@ private int ghostPrefabIndex = -1;
         {
             if (storeUI != null)
             {
-                storeUI.ShowMessage("Buildings need a road connected to the central road!");
+                storeUI.ShowMessage("This building does not connect to the entrance road!");
             }
             return false;
         }
@@ -893,7 +909,7 @@ private int ghostPrefabIndex = -1;
         if (removedRoad)
         {
             roadNetworkDirty = true;
-            RemoveBuildingsWithoutCentralAccess();
+            RefreshRoadAccess();
         }
         MapVersion++;
     }
@@ -1361,14 +1377,6 @@ private bool HasReachedBuildingLimit(GameObject prefab)
             if (objectCells.TryGetValue(target, out var cells) && cells.Count > 0 && IsRoadAt(cells[0]))
                 foreach (var cell in cells) removedRoadCells.Add(cell);
         var snapshot = GetPlacedObjects();
-        if (removedRoadCells.Count > 0)
-        {
-            var remainingNetwork = new HashSet<Vector2Int>();
-            FloodRoadNetwork(remainingNetwork, removedRoadCells);
-            foreach (var item in snapshot)
-                if (!item.IsRoad && item.Object.GetComponent<GridPlaceable>()?.IsTemporarilyUnavailable != true &&
-                    !BordersRoadNetwork(item.Anchor, item.Footprint, remainingNetwork)) targets.Add(item.Object);
-        }
         var result = new List<PlacedMapObject>();
         long refund = 0;
         foreach (var item in snapshot)
@@ -1381,20 +1389,6 @@ private bool HasReachedBuildingLimit(GameObject prefab)
         return new DemolitionPlan(result, refund, removedRoadCells.Contains(CentralRoadCell));
     }
 
-    private void RemoveBuildingsWithoutCentralAccess()
-    {
-        RebuildRoadNetwork();
-        var disconnected = new List<Vector2Int>();
-        foreach (var entry in objectCells)
-        {
-            if (entry.Key == null || entry.Value.Count == 0) continue;
-            var anchor = entry.Value[0];
-            if (!IsRoadAt(anchor) && entry.Key.GetComponent<GridPlaceable>()?.IsTemporarilyUnavailable != true &&
-                !HasCentralRoadAccess(anchor, GetFootprint(entry.Key))) disconnected.Add(anchor);
-        }
-        foreach (var anchor in disconnected) DestroyBuilding(anchor);
-    }
-
     private bool IsRoadAt(Vector2Int cell)
     {
         return cellOwners.TryGetValue(cell, out GameObject owner) &&
@@ -1404,9 +1398,9 @@ private bool HasReachedBuildingLimit(GameObject prefab)
     private bool IsUsableRoadAt(Vector2Int cell) => IsRoadAt(cell) &&
         !cellOwners[cell].GetComponent<GridPlaceable>().IsDamaged;
 
-    // Disaster disconnections preserve occupancy and stored residents. They must
-    // also survive demolition of the damaged bridge during its replacement.
-    public void RefreshDisasterRoadAccess()
+    // Keep disconnected buildings in place; they become operational again when
+    // a route to the entrance road is restored.
+    public void RefreshRoadAccess()
     {
         roadNetworkDirty = true;
         RebuildRoadNetwork();

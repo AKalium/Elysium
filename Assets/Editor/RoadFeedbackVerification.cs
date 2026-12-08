@@ -28,18 +28,18 @@ public static class RoadFeedbackVerification
         int count = f.Grid.GetPlacedObjects().Count;
         var bridge = f.Center + new Vector2Int(2, 0);
         var plan = f.Grid.PreviewDemolition(bridge);
-        int expectedRefund = f.Wallet.CalculateDemolitionRefund(f.Road.GetComponent<GridPlaceable>().Definition.Price) +
-            f.Wallet.CalculateDemolitionRefund(f.House.GetComponent<GridPlaceable>().Definition.Price);
-        Check(plan.RoadCount == 1 && plan.BuildingCount == 1 && plan.Refund == expectedRefund, "Preview includes remote building and exact refund");
+        int expectedRefund = f.Wallet.CalculateDemolitionRefund(f.Road.GetComponent<GridPlaceable>().Definition.Price);
+        Check(plan.RoadCount == 1 && plan.BuildingCount == 0 && plan.Refund == expectedRefund,
+            "Road preview preserves disconnected buildings and refunds only the road");
         Check(f.Wallet.Balance == balance && f.State.Population == population && f.Grid.MapVersion == version &&
             f.Grid.GetPlacedObjects().Count == count && f.Grid.IsRoadConnected(f.Center + new Vector2Int(6, 0)), "Preview does not mutate live city or connectivity");
         var housePlan = f.Grid.PreviewDemolition(home);
         Check(housePlan.RoadCount == 0 && housePlan.BuildingCount == 1, "Direct building preview targets one whole building");
         var centerPlan = f.Grid.PreviewDemolition(f.Center);
-        Check(centerPlan.RemovesCentralRoad && centerPlan.BuildingCount == 1 &&
-            centerPlan.Refund == f.Wallet.CalculateDemolitionRefund(f.House.GetComponent<GridPlaceable>().Definition.Price), "Center preview warns and does not refund free starting tile");
+        Check(centerPlan.RemovesCentralRoad && centerPlan.BuildingCount == 0 && centerPlan.Refund == 0,
+            "Center preview warns without targeting connected buildings");
         var batch = f.Grid.PreviewRoadDemolition(bridge, f.Center + new Vector2Int(4, 0));
-        Check(batch.RoadCount == 3 && batch.BuildingCount == 1, "Bulk preview includes all removed road tiles and dependent building");
+        Check(batch.RoadCount == 3 && batch.BuildingCount == 0, "Bulk road preview preserves disconnected buildings");
         Check(f.Grid.PreviewRoadDemolition(new Vector2Int(int.MinValue, 0), new Vector2Int(int.MaxValue, 0)).Targets.Count == 0,
             "Off-map stroke preview is safely empty");
 
@@ -55,12 +55,14 @@ public static class RoadFeedbackVerification
         finally
         { fields.Update(); fields.FindProperty("price").intValue = oldPrice; fields.ApplyModifiedPropertiesWithoutUndo(); }
 
-        visuals.ShowPreview(plan);
-        Check(visuals.IsPreviewVisible && visuals.PreviewText.Contains("1 road(s), 1 building(s)"), "Preview displays destruction counts");
-        Check(Field<Mesh>(visuals, "fillMesh").vertexCount == 8 && Field<Mesh>(visuals, "outlineMesh").vertexCount == 16,
-            "Both road and whole building footprints are highlighted");
+        visuals.ShowPreview(housePlan);
         Check(Field<Mesh>(visuals, "fillMesh").bounds.max.y >= house.GetComponent<SpriteRenderer>().bounds.max.y - 0.001f,
-            "Preview covers the entire tall building graphic, including its roof");
+            "Direct building preview covers the entire tall building graphic, including its roof");
+        visuals.ShowPreview(plan);
+        Check(visuals.IsPreviewVisible && visuals.PreviewText.Contains("1 road(s), 0 building(s)"),
+            "Road preview displays only the demolished road");
+        Check(Field<Mesh>(visuals, "fillMesh").vertexCount == 4 && Field<Mesh>(visuals, "outlineMesh").vertexCount == 8,
+            "Road preview highlights only the road footprint");
         ColorNear(connectedRenderer.color, baseColor * visuals.ConnectedColor, "Preview does not overwrite road status tint");
         Canvas.ForceUpdateCanvases(); visuals.PositionTooltip(new Vector2(Screen.width - 1, Screen.height - 1));
         var tooltip = Field<RectTransform>(visuals, "tooltipRect"); var canvas = Field<RectTransform>(visuals, "canvasRect");
@@ -83,8 +85,9 @@ public static class RoadFeedbackVerification
         Check(!visuals.IsPreviewVisible, "Empty tiles clear preview");
 
         f.Grid.DestroyBuilding(bridge);
-        Check(f.Wallet.Balance == balance + plan.Refund && f.Grid.GetPlacedObjects().Count == count - plan.Targets.Count && house == null,
-            "Actual demolition matches preview objects and refund");
+        Check(f.Wallet.Balance == balance + plan.Refund && f.Grid.GetPlacedObjects().Count == count - plan.Targets.Count &&
+            house != null && house.GetComponent<GridPlaceable>().IsTemporarilyUnavailable,
+            "Actual road demolition preserves the disconnected building");
         visuals.RefreshIndicators();
         ColorNear(RoadRendererAt(f.Grid, f.Center + new Vector2Int(6, 0)).color, baseColor * visuals.DisconnectedColor,
             "Severed branch updates its road indicator");
@@ -100,7 +103,7 @@ public static class RoadFeedbackVerification
         Check(f.Grid.TryPlace(f.House, f.Center + new Vector2Int(5, 1), out _), "Place house with alternate route");
         Check(f.Grid.PreviewDemolition(f.Center + new Vector2Int(2, 0)).BuildingCount == 0, "Preview preserves alternate route");
         var doubleCut = f.Grid.PreviewRoadDemolition(f.Center + new Vector2Int(2, 0), f.Center + new Vector2Int(3, -2));
-        Check(doubleCut.RoadCount == 2 && doubleCut.BuildingCount == 1, "Preview evaluates multiple cuts together");
+        Check(doubleCut.RoadCount == 2 && doubleCut.BuildingCount == 0, "Preview evaluates road cuts without targeting buildings");
         f.Grid.DestroyBuilding(f.Center);
         visuals = f.Grid.GetComponent<RoadNetworkVisuals>(); visuals.RefreshIndicators();
         Check(Field<UnityEngine.UI.Text>(visuals, "centralLabel").text.Contains("REBUILD"), "Missing center remains marked for rebuilding");

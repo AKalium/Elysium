@@ -23,6 +23,7 @@ public class playerCam : MonoBehaviour
         if (grid == null) return;
 
         Rect bounds = grid.WorldBounds;
+        bounds.width = bounds.width - 2;
         float aspect = controlledCamera.aspect;
         float maxMapZoom = Mathf.Min(bounds.height * 0.5f, bounds.width * 0.5f / aspect);
         float zoomLimit = Mathf.Min(maxZoom, maxMapZoom);

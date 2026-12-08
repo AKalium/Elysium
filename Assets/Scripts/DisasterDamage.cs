@@ -20,7 +20,7 @@ public sealed class DisasterDamage : MonoBehaviour
         disaster = kind;
         ApplyTint();
         if (GetComponent<GridPlaceable>()?.IsRoad == true)
-            FindAnyObjectByType<GridPlacementSystem>()?.RefreshDisasterRoadAccess();
+            FindAnyObjectByType<GridPlacementSystem>()?.RefreshRoadAccess();
         GameState.Instance?.RefreshPopulation();
     }
 

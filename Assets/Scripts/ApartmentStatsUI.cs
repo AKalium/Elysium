@@ -308,7 +308,7 @@ public class ApartmentStatsUI : MonoBehaviour
         DrawApartmentUpgrade(GridPlacementSystem.ApartmentUpgrade.Recycling);
         DrawApartmentUpgrade(GridPlacementSystem.ApartmentUpgrade.HybridEnergy);
         if (selected.IsTemporarilyUnavailable)
-            GUILayout.Label("Temporarily unavailable: demolish and rebuild damaged bridges to restore road access. Residents are preserved.", bodyStyle);
+            GUILayout.Label("Temporarily unavailable: restore road access. Residents are preserved.", bodyStyle);
         GUILayout.Label("Employed: " + working + " / " + workforce + " workers", bodyStyle);
         GUILayout.Label("Workplaces", titleStyle);
         foreach (var workplace in workplaces)
