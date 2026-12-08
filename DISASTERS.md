@@ -63,8 +63,7 @@ The setup is in `Assets/Disasters/NaturalDisasters.prefab`, which is already
 in MainScene. It uses our existing `Assets/Intro/Dialogue.prefab`, so the
 dialogue UI can still be edited there. The intro still works the same way.
 You can change the fade duration, disaster chance, cooldown, and portrait
-framing on the disaster prefab. Turn off **Enable Test Keys** when we don't
-want the shortcuts available anymore.
+framing on the disaster prefab.
 
 Dawny's cutscenes wait for active `IntroDialogue` conversations and for the
 clock to be unpaused.
