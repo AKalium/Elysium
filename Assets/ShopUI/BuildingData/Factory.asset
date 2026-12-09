@@ -16,7 +16,8 @@ MonoBehaviour:
   buildingName: Factory
   price: 320
   jobsProvided: 8
+  dailyIncome: 0
   dailyUpkeep: 8
   category: 1
-  buildingIcon: {fileID: 21300000, guid: 9678e71fcddf14f40b545d6ed2c21762, type: 3}
+  buildingIcon: {fileID: 7566817690584405646, guid: 90faeeb27318f4e4fa9dbac962a2001d, type: 3}
   buildingPrefab: {fileID: 1261606515460752716, guid: e65fcc28c4712498c9c3a50ea1eb58e6, type: 3}

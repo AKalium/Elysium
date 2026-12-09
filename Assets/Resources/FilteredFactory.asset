@@ -19,5 +19,5 @@ MonoBehaviour:
   dailyIncome: 0
   dailyUpkeep: 10
   category: 1
-  buildingIcon: {fileID: 21300000, guid: eb566dbc5be64f56acfd0a77f3d48dbd, type: 3}
+  buildingIcon: {fileID: -6775242950581890010, guid: 828c68a465459574fb9131192d9fdc67, type: 3}
   buildingPrefab: {fileID: 3349293597268598346, guid: 86bc2cd037e04b09b7e4795afdaa8cc3, type: 3}
