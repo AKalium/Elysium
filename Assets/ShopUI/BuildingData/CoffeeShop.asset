@@ -1,0 +1,23 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e8a743a2fdbb141d0aaf9c5a4dfc7ea6, type: 3}
+  m_Name: CoffeeShop
+  m_EditorClassIdentifier: Assembly-CSharp::BuildingData
+  buildingId: coffeeshop
+  buildingName: Coffe Shop
+  price: 180
+  jobsProvided: 3
+  dailyIncome: 0
+  dailyUpkeep: 6
+  category: 1
+  buildingIcon: {fileID: 21300000, guid: 0ae2070cacc9f44f3941933c024f7c7b, type: 3}
+  buildingPrefab: {fileID: 3349293597268598346, guid: 9b2b3551bd7794124a564e63d1daf0ee, type: 3}
