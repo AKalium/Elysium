@@ -49,12 +49,32 @@ internal sealed class CitySaveMenu
     public bool IsOpen => root.gameObject.activeSelf;
     public void Hide() => root.gameObject.SetActive(false);
 
-    public void ShowPause(UnityAction resume, UnityAction exit, UnityAction openSave)
+    public void ShowPause(UnityAction resume, UnityAction exit, UnityAction openSave, UnityAction openOptions)
     {
         BeginPage("Paused");
         SetChoice(0, "Resume", resume);
         SetChoice(1, "Save Game", openSave);
-        SetChoice(2, "Main Menu", exit);
+        SetChoice(2, "Options", openOptions);
+        SetChoice(3, "Main Menu", exit);
+        SelectFirst();
+    }
+
+    public void ShowOptions(TimeManager clock)
+    {
+        BeginPage("Options");
+        void Toggle(int index, Func<string> label, UnityAction change)
+        {
+            SetChoice(index, label(), () =>
+            {
+                change();
+                labels[index].text = label();
+            }, true, 38);
+        }
+        Toggle(0, () => "Day/night visuals: " + (clock.DayNightEnabled ? "On" : "Off"), clock.ToggleDayNightVisuals);
+        Toggle(1, () => "Dawny alerts: " + (DisasterSystem.DawnyNotificationsEnabled ? "On" : "Off"),
+            DisasterSystem.ToggleDawnyNotifications);
+        Toggle(2, () => "Font: " + (GameTypography.UsesExpressway ? "Expressway" : "Original"), GameTypography.Toggle);
+        SetChoice(3, "Back", close);
         SelectFirst();
     }
 
@@ -133,6 +153,7 @@ internal sealed class CitySaveMenu
         button.onClick.RemoveAllListeners();
         button.onClick.AddListener(action);
         button.interactable = enabled;
+        if (index == 3) ((RectTransform)button.transform).anchoredPosition = new Vector2(0, -240);
         labels[index].rectTransform.anchoredPosition = Vector2.zero;
         labels[index].fontSize = fontSize;
         labels[index].text = label;

@@ -101,6 +101,10 @@ public sealed class CityPauseMenu : MonoBehaviour
         {
             savePage = true;
             menu.ShowSlots();
+        }, () =>
+        {
+            savePage = true;
+            menu.ShowOptions(clock);
         });
     }
 
