@@ -12,7 +12,6 @@ GameObject:
   - component: {fileID: 2967782101220452473}
   - component: {fileID: 11400000}
   - component: {fileID: 3613971730983793004}
-  - component: {fileID: 7867462068761241089}
   m_Layer: 0
   m_Name: coffeeshop
   m_TagString: Untagged
@@ -129,18 +128,3 @@ MonoBehaviour:
   tier: 1
   pollutionPerDay: 2
   pollutionRemovalPerDay: 0
---- !u!114 &7867462068761241089
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 3349293597268598346}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 0a8cd5d5f37a5d14582885338f55c267, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::SpriteChanger
-  sprites:
-  - {fileID: -3858442848122499064, guid: 70e5fbac36338b749b8788c7c59b0cc9, type: 3}
-  - {fileID: 4098351663074733459, guid: 23358c20579b0c44db779403a2afb043, type: 3}

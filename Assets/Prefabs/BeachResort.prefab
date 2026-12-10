@@ -30,7 +30,7 @@ Transform:
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 3.12500000, y: 3.12500000, z: 1}
+  m_LocalScale: {x: 3.125, y: 3.125, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 0}
@@ -108,11 +108,12 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   footprint: {x: 3, y: 3}
-  definition: {fileID: 11400000, guid: bdbca829b9ef44b68904e789e8c5b0ac, type: 2}
   category: 0
+  definition: {fileID: 11400000, guid: bdbca829b9ef44b68904e789e8c5b0ac, type: 2}
   maxAllowed: 0
   buildingTypeId: beach_resort
   residentsProvided: 0
+  constructionDay: 1
 --- !u!114 &8713448422844792761
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -143,4 +144,3 @@ MonoBehaviour:
   sprites:
   - {fileID: 21300000, guid: faba3eca634642cbbad7d6cc1cc492bb, type: 3}
   - {fileID: 21300000, guid: c6301f34d8084ec8a592134e744ca73b, type: 3}
-
