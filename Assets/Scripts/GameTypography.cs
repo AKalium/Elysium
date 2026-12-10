@@ -29,7 +29,7 @@ internal sealed class GameTypography : MonoBehaviour
         DontDestroyOnLoad(host);
         instance = host.AddComponent<GameTypography>();
         instance.expressway = font;
-        instance.useExpressway = PlayerPrefs.GetInt(Preference, 1) != 0;
+        instance.useExpressway = PlayerPrefs.GetInt(Preference, 0) != 0;
     }
 
     internal static void Toggle()
